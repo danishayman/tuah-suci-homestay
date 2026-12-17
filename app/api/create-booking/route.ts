@@ -1,72 +1,89 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/app/lib/supabase';
-import crypto from 'crypto';
+import { getSupabase, Booking } from '@/app/lib/supabase';
+import { createPurchase } from '@/app/lib/chip';
+import { isBlockedInCalendar } from '@/app/lib/calendar';
+import {
+    findActiveBookings,
+    releaseStaleHolds,
+    HOLD_MINUTES,
+    MAX_NIGHTS,
+    PRICE_PER_NIGHT_CENTS,
+} from '@/app/lib/bookings';
 
-const TOYYIBPAY_SECRET_KEY = process.env.TOYYIBPAY_SECRET_KEY!;
-const TOYYIBPAY_CATEGORY_CODE = process.env.TOYYIBPAY_CATEGORY_CODE!;
-const TOYYIBPAY_BASE_URL = process.env.TOYYIBPAY_BASE_URL || 'https://dev.toyyibpay.com';
-const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
-const PRICE_PER_NIGHT_CENTS = 35000; // RM350 in cents
-const PENDING_LOCK_MINUTES = 30;
+const BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const TAKEN_MESSAGE = 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.';
+
+function parseDate(value: unknown): number | null {
+    if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return null;
+    const time = Date.parse(`${value}T00:00:00Z`);
+    // Reject impossible dates such as 2026-02-31, which Date.parse rolls over.
+    return Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value ? null : time;
+}
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { guestName, guestPhone, guestEmail, guestIc, guestCount, checkIn, checkOut } = body;
+        const guestName = String(body.guestName ?? '').trim();
+        const guestPhone = String(body.guestPhone ?? '').trim();
+        const guestEmail = String(body.guestEmail ?? '').trim();
+        const guestIc = String(body.guestIc ?? '').trim();
+        const guestCount = Number(body.guestCount);
+        const checkIn: string = body.checkIn;
+        const checkOut: string = body.checkOut;
 
-        // Validate required fields
-        if (!guestName || !guestPhone || !guestEmail || !guestIc || !guestCount || !checkIn || !checkOut) {
-            return NextResponse.json(
-                { error: 'Semua maklumat diperlukan' },
-                { status: 400 }
-            );
+        if (!guestName || !guestPhone || !guestEmail || !guestIc || !checkIn || !checkOut) {
+            return fail('Semua maklumat diperlukan', 400);
+        }
+        if (guestName.length > 100 || guestIc.length > 20 || guestEmail.length > 254) {
+            return fail('Maklumat yang dimasukkan terlalu panjang', 400);
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+            return fail('Alamat emel tidak sah', 400);
+        }
+        const phoneDigits = guestPhone.replace(/\D/g, '').length;
+        if (guestPhone.length > 20 || phoneDigits < 9 || phoneDigits > 15) {
+            return fail('Nombor telefon tidak sah', 400);
+        }
+        if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 12) {
+            return fail('Bilangan tetamu tidak sah', 400);
         }
 
-        // Validate dates
-        const checkInDate = new Date(checkIn);
-        const checkOutDate = new Date(checkOut);
-
-        if (checkOutDate <= checkInDate) {
-            return NextResponse.json(
-                { error: 'Tarikh daftar keluar mestilah selepas tarikh daftar masuk' },
-                { status: 400 }
-            );
+        const checkInTime = parseDate(checkIn);
+        const checkOutTime = parseDate(checkOut);
+        if (checkInTime === null || checkOutTime === null) {
+            return fail('Tarikh tidak sah', 400);
+        }
+        if (checkOutTime <= checkInTime) {
+            return fail('Tarikh daftar keluar mestilah selepas tarikh daftar masuk', 400);
+        }
+        const todayInMalaysia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
+        if (checkIn < todayInMalaysia) {
+            return fail('Tarikh daftar masuk telah berlalu', 400);
         }
 
-        // Calculate nights and total
-        const diffTime = checkOutDate.getTime() - checkInDate.getTime();
-        const totalNights = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        // The price is always computed here, never taken from the browser.
+        const totalNights = Math.round((checkOutTime - checkInTime) / DAY_MS);
+        if (totalNights > MAX_NIGHTS) {
+            return fail(`Tempahan maksimum ialah ${MAX_NIGHTS} malam`, 400);
+        }
         const totalAmountCents = totalNights * PRICE_PER_NIGHT_CENTS;
 
-        // Check for overlapping bookings (paid or non-expired pending)
-        const now = new Date().toISOString();
-        const { data: overlapping, error: overlapError } = await supabase
-            .from('bookings')
-            .select('id')
-            .or(`payment_status.eq.paid,and(payment_status.eq.pending,pending_expires_at.gt.${now})`)
-            .lt('check_in', checkOut)
-            .gt('check_out', checkIn);
-
-        if (overlapError) {
-            console.error('Error checking overlap:', overlapError);
-            return NextResponse.json(
-                { error: 'Gagal menyemak ketersediaan' },
-                { status: 500 }
-            );
+        // Free up dates held by abandoned checkouts, then check both sources of bookings.
+        await releaseStaleHolds(checkIn, checkOut);
+        if ((await findActiveBookings(checkIn, checkOut)).length > 0) {
+            return fail(TAKEN_MESSAGE, 409);
+        }
+        if (await isBlockedInCalendar(checkIn, checkOut)) {
+            return fail(TAKEN_MESSAGE, 409);
         }
 
-        if (overlapping && overlapping.length > 0) {
-            return NextResponse.json(
-                { error: 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.' },
-                { status: 409 }
-            );
-        }
-
-        // Calculate pending_expires_at (30 minutes from now)
-        const pendingExpiresAt = new Date(Date.now() + PENDING_LOCK_MINUTES * 60 * 1000).toISOString();
-
-        // Insert booking into Supabase
-        const { data: booking, error: insertError } = await supabase
+        const db = getSupabase();
+        const holdExpiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
+        const { data, error: insertError } = await db
             .from('bookings')
             .insert({
                 guest_name: guestName,
@@ -79,97 +96,58 @@ export async function POST(request: Request) {
                 total_nights: totalNights,
                 total_amount: totalAmountCents,
                 payment_status: 'pending',
-                pending_expires_at: pendingExpiresAt,
+                pending_expires_at: holdExpiresAt.toISOString(),
             })
             .select()
             .single();
 
         if (insertError) {
+            // 23P01: the database constraint caught a simultaneous booking for the same dates.
+            if (insertError.code === '23P01') return fail(TAKEN_MESSAGE, 409);
             console.error('Error inserting booking:', insertError);
-            // Check if it's a constraint violation (double booking at DB level)
-            if (insertError.code === '23P01') {
-                return NextResponse.json(
-                    { error: 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.' },
-                    { status: 409 }
-                );
-            }
-            return NextResponse.json(
-                { error: 'Gagal membuat tempahan' },
-                { status: 500 }
-            );
+            return fail('Gagal membuat tempahan', 500);
+        }
+        const booking = data as Booking;
+
+        const statusUrl = `${BASE_URL}/booking/status?id=${booking.id}`;
+        let purchase;
+        try {
+            purchase = await createPurchase({
+                reference: booking.id,
+                email: guestEmail,
+                fullName: guestName,
+                productName: `Tuah Suci Homestay - ${totalNights} malam (${checkIn} hingga ${checkOut})`,
+                amountCents: totalAmountCents,
+                dueAt: holdExpiresAt,
+                returnUrl: statusUrl,
+                // CHIP only calls public https URLs. Locally, the status page confirms the payment instead.
+                callbackUrl: BASE_URL.startsWith('https://') ? `${BASE_URL}/api/chip-callback` : undefined,
+            });
+        } catch (chipError) {
+            console.error('CHIP error:', chipError);
+            await db.from('bookings').delete().eq('id', booking.id);
+            return fail('Gagal membuat bil pembayaran. Sila cuba lagi.', 500);
         }
 
-        // Create bill on ToyyibPay
-        const billData = new URLSearchParams({
-            userSecretKey: TOYYIBPAY_SECRET_KEY,
-            categoryCode: TOYYIBPAY_CATEGORY_CODE,
-            billName: 'Tempahan Tuah Suci Homestay',
-            billDescription: `Tempahan ${totalNights} malam (${checkIn} - ${checkOut})`,
-            billPriceSetting: '1',
-            billPayorInfo: '1',
-            billAmount: totalAmountCents.toString(),
-            billReturnUrl: `${BASE_URL}/booking/status`,
-            billCallbackUrl: `${BASE_URL}/api/payment-callback`,
-            billExternalReferenceNo: booking.id,
-            billTo: guestName,
-            billEmail: guestEmail,
-            billPhone: guestPhone,
-            billSplitPayment: '0',
-            billSplitPaymentArgs: '',
-            billPaymentChannel: '2', // FPX + Credit Card
-            billDisplayMerchant: '1',
-            billContentEmail: `Terima kasih kerana menempah Tuah Suci Homestay!\n\nDaftar Masuk: ${checkIn}\nDaftar Keluar: ${checkOut}\nBilangan Malam: ${totalNights}\nJumlah: RM${(totalAmountCents / 100).toFixed(2)}`,
-            billChargeToCustomer: '',
-            billExpiryDays: '1',
-        });
-
-        const toyyibResponse = await fetch(`${TOYYIBPAY_BASE_URL}/index.php/api/createBill`, {
-            method: 'POST',
-            body: billData,
-        });
-
-        const toyyibResult = await toyyibResponse.json();
-
-        if (!toyyibResult || !toyyibResult[0]?.BillCode) {
-            console.error('ToyyibPay error:', toyyibResult);
-            // Clean up the booking if ToyyibPay fails
-            await supabase.from('bookings').delete().eq('id', booking.id);
-            return NextResponse.json(
-                { error: 'Gagal membuat bil pembayaran. Sila cuba lagi.' },
-                { status: 500 }
-            );
-        }
-
-        const billCode = toyyibResult[0].BillCode;
-
-        // Update booking with bill code
-        await supabase
+        const { error: linkError } = await db
             .from('bookings')
-            .update({ bill_code: billCode })
+            .update({ chip_purchase_id: purchase.id, checkout_url: purchase.checkout_url })
             .eq('id', booking.id);
-
-        // Return the payment URL
-        const paymentUrl = `${TOYYIBPAY_BASE_URL}/${billCode}`;
-
-        // Generate a simple hash for client-side verification
-        const verificationHash = crypto
-            .createHash('md5')
-            .update(booking.id + TOYYIBPAY_SECRET_KEY)
-            .digest('hex');
+        if (linkError) {
+            // Without the purchase id we could never confirm the payment, so do not send the guest to pay.
+            console.error('Error linking CHIP purchase:', linkError);
+            await db.from('bookings').delete().eq('id', booking.id);
+            return fail('Gagal membuat tempahan', 500);
+        }
 
         return NextResponse.json({
-            paymentUrl,
+            paymentUrl: purchase.checkout_url,
             bookingId: booking.id,
-            billCode,
             totalNights,
             totalAmount: totalAmountCents / 100,
-            hash: verificationHash,
         });
     } catch (error) {
         console.error('Error creating booking:', error);
-        return NextResponse.json(
-            { error: 'Ralat dalaman pelayan' },
-            { status: 500 }
-        );
+        return fail('Ralat dalaman pelayan', 500);
     }
 }

@@ -1,46 +1,26 @@
 import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
+import { listBlockedEvents } from '@/app/lib/calendar';
 
-//Google Calendar ID
-const CALENDAR_ID = process.env.GOOGLE_CALENDAR_ID;
-
-// Initialize the Google Calendar API
-const calendar = google.calendar({
-  version: 'v3',
-  auth: new google.auth.JWT(
-    process.env.GOOGLE_CLIENT_EMAIL,
-    undefined,
-    process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
-    ['https://www.googleapis.com/auth/calendar.readonly']
-  )
-});
-
+// Public endpoint used by the availability calendars. Calendar events now contain
+// guest names and phone numbers, so only the blocked times are returned and every
+// event is labelled simply "BOOKED".
 export async function GET(request: Request) {
   try {
-    // Get query parameters
     const { searchParams } = new URL(request.url);
     const timeMin = searchParams.get('timeMin') || new Date().toISOString();
     const timeMax = searchParams.get('timeMax') || '';
 
-    // Validate required parameters
-    if (!CALENDAR_ID) {
+    if (!process.env.GOOGLE_CALENDAR_ID) {
       return NextResponse.json(
         { error: 'Calendar ID not configured' },
         { status: 500 }
       );
     }
 
-    // Fetch events from Google Calendar
-    const response = await calendar.events.list({
-      calendarId: CALENDAR_ID,
-      timeMin,
-      timeMax: timeMax || undefined,
-      singleEvents: true,
-      orderBy: 'startTime',
-    });
+    const blocked = await listBlockedEvents(timeMin, timeMax);
+    const events = blocked.map((event) => ({ summary: 'BOOKED', start: event.start, end: event.end }));
 
-    // Return events
-    return NextResponse.json({ events: response.data.items || [] });
+    return NextResponse.json({ events });
   } catch (error) {
     console.error('Error fetching calendar events:', error);
     return NextResponse.json(
@@ -48,4 +28,4 @@ export async function GET(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

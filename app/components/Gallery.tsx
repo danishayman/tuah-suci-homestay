@@ -95,19 +95,22 @@ export default function Gallery() {
             setIsDragging(false);
         };
 
+        // Releasing outside the gallery, or the window losing focus mid-drag, must end the drag.
         window.addEventListener('mouseup', handleGlobalMouseUp);
+        window.addEventListener('blur', handleGlobalMouseUp);
         return () => {
             window.removeEventListener('mouseup', handleGlobalMouseUp);
+            window.removeEventListener('blur', handleGlobalMouseUp);
         };
     }, []);
 
     return (
-        <section id="gallery" className="w-full py-16 bg-[#F5EEDC]/90">
+        <section id="gallery" className="w-full py-16 bg-cream/90">
             <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-                <h2 className="text-4xl md:text-6xl font-playfair font-bold text-center mb-10 text-[#183B4E] select-none">
+                <h2 className="text-4xl md:text-6xl font-playfair font-bold text-center mb-10 text-ink">
                     Galeri
                 </h2>
-                <p className="text-[#183B4E] font-montserrat max-w-2xl mx-auto font-bold text-center">
+                <p className="text-ink font-montserrat max-w-2xl mx-auto font-bold text-pretty text-center">
                     Lihat keindahan homestay kami melalui gambar-gambar yang memukau. Setiap sudut mempunyai cerita tersendiri.
                 </p>
 
@@ -115,6 +118,8 @@ export default function Gallery() {
                     className={`relative w-full max-w-4xl mx-auto overflow-hidden ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} select-none`}
                     style={{
                         perspective: '1000px',
+                        // Vertical swipes scroll the page; horizontal swipes go to the gallery.
+                        touchAction: 'pan-y',
                         WebkitTapHighlightColor: 'transparent',
                         WebkitTouchCallout: 'none',
                         WebkitUserSelect: 'none',
@@ -126,12 +131,15 @@ export default function Gallery() {
                     onTouchStart={handleTouchStart}
                     onTouchMove={handleTouchMove}
                     onTouchEnd={handleTouchEnd}
+                    onTouchCancel={handleTouchEnd}
                     onMouseDown={handleMouseDown}
                     onMouseMove={handleMouseMove}
                     onMouseUp={handleMouseUp}
                     onMouseLeave={handleMouseUp}
                 >
-                    <div className="flex justify-center items-center min-h-[600px] sm:min-h-[750px] relative select-none">
+                    <div className="flex justify-center items-center py-6 relative select-none">
+                        {/* Invisible copy of the card box: gives the stage its height, since the cards are absolutely positioned. */}
+                        <div aria-hidden="true" className="invisible w-[min(350px,calc(100vw-3rem))] aspect-[7/10] sm:w-[min(500px,calc((100svh-6rem)*10/13))] sm:aspect-[10/13]" />
                         {galleryImages.map((image, index) => {
                             // Calculate distance from the current index
                             const distance = (index - currentIndex + galleryImages.length) % galleryImages.length;
@@ -153,7 +161,7 @@ export default function Gallery() {
                             return (
                                 <div
                                     key={index}
-                                    className={`absolute rounded-xl shadow-2xl transition-all duration-300 ease-out ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} select-none`}
+                                    className={`absolute rounded-xl shadow-2xl transition-[transform,opacity,filter] duration-[450ms] ease-out-expo motion-reduce:transition-[opacity,filter] motion-reduce:duration-200 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} select-none`}
                                     style={{
                                         zIndex,
                                         transform: `translateX(${normalizedDistance * 80}px) 
@@ -165,14 +173,14 @@ export default function Gallery() {
                                         WebkitTouchCallout: 'none',
                                     }}
                                 >
-                                    <div className="relative w-[350px] sm:w-[500px] h-[500px] sm:h-[650px] overflow-hidden rounded-xl border-4 border-white bg-white select-none">
+                                    <div className="relative w-[min(350px,calc(100vw-3rem))] aspect-[7/10] sm:w-[min(500px,calc((100svh-6rem)*10/13))] sm:aspect-[10/13] overflow-hidden rounded-xl border-4 border-white bg-white select-none">
                                         {/* Card top part with image */}
                                         <div className={`relative w-full h-[85%] overflow-hidden ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} select-none`}>
                                             <Image
                                                 src={image.src}
                                                 alt={image.alt}
                                                 fill
-                                                sizes="(max-width: 640px) 350px, 500px"
+                                                sizes="(max-width: 640px) min(350px, 100vw), 500px"
                                                 className={`object-cover transition-all duration-300 ${!isActive ? 'blur-[1px]' : ''} ${isDragging ? 'cursor-grabbing' : 'cursor-grab'} select-none`}
                                                 priority={isActive}
                                                 style={{
@@ -192,14 +200,14 @@ export default function Gallery() {
                                         </div>
 
                                         {/* Card bottom part with caption */}
-                                        <div className={`absolute bottom-0 left-0 right-0 h-[15%] bg-white p-3 flex items-center justify-center transition-colors duration-300 ${!isActive ? 'bg-gray-100' : ''} select-none`}>
-                                            <p className={`text-center font-medium truncate transition-colors duration-300 ${isActive ? 'text-[#27548A]' : 'text-gray-500'} select-none`}>
+                                        <div className={`absolute bottom-0 left-0 right-0 h-[15%] bg-white p-3 flex items-center justify-center transition-colors duration-200 ${!isActive ? 'bg-gray-100' : ''} select-none`}>
+                                            <p aria-hidden={!isActive} className={`text-center font-medium truncate transition-opacity duration-300 text-brand ${isActive ? 'opacity-100' : 'opacity-0'} select-none`}>
                                                 {image.alt}
                                             </p>
                                         </div>
 
                                         {/* Card border effect */}
-                                        <div className={`absolute inset-0 rounded-xl border pointer-events-none transition-colors duration-300 ${isActive ? 'border-gray-200' : 'border-gray-300'} select-none`} />
+                                        <div className={`absolute inset-0 rounded-xl border pointer-events-none transition-colors duration-200 ${isActive ? 'border-gray-200' : 'border-gray-300'} select-none`} />
 
                                         {/* Card shadow */}
                                         <div
@@ -216,20 +224,22 @@ export default function Gallery() {
                     </div>
 
                     {/* Swipe indicator */}
-                    <div className="mt-8 text-center text-[#183B4E]/80 text-sm select-none">
-                        <span>← Swipe to navigate →</span>
+                    <div className="mt-2 text-center text-ink-muted text-sm select-none">
+                        <span>Leret ke kiri atau kanan untuk melihat gambar lain</span>
                     </div>
 
                     {/* Image Indicators/Dots */}
-                    <div className="mt-4 flex justify-center space-x-4 px-4 py-2 select-none">
+                    <div className="mt-2 flex flex-wrap justify-center gap-1 px-4 select-none">
                         {galleryImages.map((_, index) => (
                             <button
                                 key={index}
                                 onClick={() => setCurrentIndex(index)}
-                                className={`w-3 h-3 rounded-full transition-all duration-300 ${currentIndex === index ? 'bg-white scale-125' : 'bg-white/40'
-                                    } select-none`}
-                                aria-label={`Go to image ${index + 1}`}
-                            />
+                                className="w-8 h-8 flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink select-none"
+                                aria-label={`Gambar ${index + 1}: ${galleryImages[index].alt.trim()}`}
+                                aria-current={currentIndex === index ? 'true' : undefined}
+                            >
+                                <span aria-hidden="true" className={`block w-3 h-3 rounded-full transition-all duration-300 ${currentIndex === index ? 'bg-ink scale-125' : 'border-2 border-brand'}`} />
+                            </button>
                         ))}
                     </div>
                 </div>

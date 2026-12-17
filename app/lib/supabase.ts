@@ -1,9 +1,22 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+// SERVER ONLY. Uses the service-role key, which bypasses Row Level Security.
+// Never import this file from a "use client" component.
+let client: SupabaseClient | null = null;
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+export function getSupabase(): SupabaseClient {
+    if (!client) {
+        const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+        if (!url || !key) {
+            throw new Error('NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
+        }
+        client = createClient(url, key, { auth: { persistSession: false } });
+    }
+    return client;
+}
+
+export type PaymentStatus = 'pending' | 'paid' | 'expired' | 'refund_needed';
 
 // Booking type matching the Supabase schema
 export type Booking = {
@@ -17,10 +30,19 @@ export type Booking = {
     check_out: string;
     total_nights: number;
     total_amount: number;
-    payment_status: 'pending' | 'paid' | 'failed' | 'expired';
-    bill_code: string | null;
+    payment_status: PaymentStatus;
+    chip_purchase_id: string | null;
+    checkout_url: string | null;
     payment_ref: string | null;
     pending_expires_at: string | null;
+    paid_at: string | null;
+    calendar_event_id: string | null;
     created_at: string;
     updated_at: string;
 };
+
+// The only booking fields that are safe to send to the browser.
+export type PublicBooking = Pick<
+    Booking,
+    'id' | 'guest_name' | 'guest_count' | 'check_in' | 'check_out' | 'total_nights' | 'total_amount' | 'payment_status'
+>;

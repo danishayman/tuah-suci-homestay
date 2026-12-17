@@ -10,21 +10,18 @@ type FacilityProps = {
 const Facility = ({ title, description, imagePath, altText }: FacilityProps) => {
     return (
         <div className="flex flex-col items-center p-3 sm:p-4 bg-white/90 rounded-lg shadow-md hover:shadow-lg transition-all duration-300">
-            <div className="relative w-full h-48 sm:h-56 md:h-70 mb-3 sm:mb-4 overflow-hidden rounded-lg">
-                <div className="absolute inset-0 bg-[#F5EEDC]/50 flex items-center justify-center">
-                    <p className="text-[#183B4E] text-sm font-medium">Image placeholder: {title}</p>
-                </div>
-                {/* Image component with hover effect */}
+            {/* The cream fill shows while the photo loads or if it fails. */}
+            <div className="relative w-full h-48 sm:h-56 md:h-70 mb-3 sm:mb-4 overflow-hidden rounded-lg bg-cream">
                 {<Image
                     src={imagePath}
                     alt={altText}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 hover:scale-110"
+                    className="object-cover transition-transform duration-500 ease-out-expo motion-safe:hover:scale-105"
                 />}
             </div>
-            <h3 className="text-lg sm:text-xl font-playfair font-semibold text-[#27548A] mb-1 sm:mb-2">{title}</h3>
-            <p className="text-center text-[#183B4E] font-montserrat text-xs sm:text-sm">{description}</p>
+            <h3 className="text-lg sm:text-xl font-playfair font-semibold text-brand mb-1 sm:mb-2 text-balance">{title}</h3>
+            <p className="text-center text-ink font-montserrat text-xs sm:text-sm">{description}</p>
         </div>
     );
 };
@@ -65,11 +62,11 @@ export default function Facilities() {
     ];
 
     return (
-        <section id="facilities" className="py-10 sm:py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-[#F5EEDC]">
+        <section id="facilities" className="py-10 sm:py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-cream">
             <div className="max-w-7xl mx-auto">
                 <div className="text-center mb-8 sm:mb-12">
-                    <h2 className="text-3xl sm:text-4xl md:text-6xl font-playfair font-bold text-[#183B4E] mb-3 sm:mb-4">Kemudahan & Fasiliti</h2>
-                    <p className="text-sm sm:text-base text-[#183B4E] font-montserrat max-w-2xl mx-auto font-bold">
+                    <h2 className="text-3xl sm:text-4xl md:text-6xl font-playfair font-bold text-ink mb-3 sm:mb-4">Kemudahan & Fasiliti</h2>
+                    <p className="text-sm sm:text-base text-ink font-montserrat max-w-2xl mx-auto font-bold text-pretty">
                         Nikmati pelbagai kemudahan dan fasiliti yang disediakan untuk memastikan penginapan anda selesa dan menyeronokkan.
                     </p>
                 </div>

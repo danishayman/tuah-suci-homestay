@@ -15,10 +15,14 @@ CREATE TABLE bookings (
   check_out DATE NOT NULL,
   total_nights INTEGER NOT NULL,
   total_amount INTEGER NOT NULL,              -- stored in cents (RM350 = 35000)
-  payment_status TEXT DEFAULT 'pending',      -- pending | paid | failed | expired
-  bill_code TEXT,
+  -- pending | paid | expired | refund_needed
+  payment_status TEXT DEFAULT 'pending',
+  chip_purchase_id TEXT,                      -- CHIP purchase UUID
+  checkout_url TEXT,                          -- CHIP payment page, for retrying a pending payment
   payment_ref TEXT,
-  pending_expires_at TIMESTAMPTZ,             -- 30 min after creation for pending bookings
+  pending_expires_at TIMESTAMPTZ,             -- end of the payment hold for pending bookings
+  paid_at TIMESTAMPTZ,
+  calendar_event_id TEXT,                     -- Google Calendar event created on payment
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
 
@@ -34,18 +38,9 @@ CREATE TABLE bookings (
 -- Index for fast date overlap queries
 CREATE INDEX idx_bookings_dates ON bookings (check_in, check_out);
 CREATE INDEX idx_bookings_status ON bookings (payment_status);
+CREATE INDEX idx_bookings_chip_purchase ON bookings (chip_purchase_id);
 
--- Enable Row Level Security
+-- Row Level Security is on with NO policies: the table holds guest IC numbers,
+-- phones and emails, so the public (anon) key must not be able to read or write it.
+-- The Next.js API routes use the service-role key, which bypasses RLS.
 ALTER TABLE bookings ENABLE ROW LEVEL SECURITY;
-
--- Policy: Allow anonymous inserts (for booking creation)
-CREATE POLICY "Allow anonymous inserts" ON bookings
-  FOR INSERT TO anon WITH CHECK (true);
-
--- Policy: Allow anonymous reads (for availability checking)
-CREATE POLICY "Allow anonymous reads" ON bookings
-  FOR SELECT TO anon USING (true);
-
--- Policy: Allow anonymous updates (for payment callback)
-CREATE POLICY "Allow anonymous updates" ON bookings
-  FOR UPDATE TO anon USING (true) WITH CHECK (true);

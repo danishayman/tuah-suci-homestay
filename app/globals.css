@@ -1,23 +1,52 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-montserrat);
+/*
+ * Colour roles. Every text/surface pair below is checked against WCAG AA:
+ *   ink on cream 10.2:1 · ink-muted on white 6.4:1, on cream 5.5:1 · ink-faint on white 4.9:1 · field on white 3.3:1
+ *   gold-ink on cream 4.9:1 · ink on gold 5.5:1 (never white on gold: 2.1:1)
+ *   white on success/warning/danger ≥ 5.9:1 · avail on avail-soft 5.9:1 · booked on booked-soft 6.6:1
+ *   on-dark-muted on brand 5.2:1
+ * The site is light-only: every section is a cream or white surface, so a dark
+ * theme would need its own design rather than a darker page behind them.
+ */
+@theme {
+  --color-ink: #183B4E;          /* primary text, deep surfaces */
+  --color-ink-muted: #4D6270;    /* secondary text, labels */
+  --color-ink-faint: #637380;    /* past dates, tertiary text */
+  --color-brand: #27548A;        /* links, focus, selection */
+  --color-gold: #DDA853;         /* accent fill; text on it is ink */
+  --color-gold-hover: #C9953F;
+  --color-gold-ink: #86601C;     /* gold when it has to be readable text */
+  --color-cream: #F5EEDC;        /* page canvas */
+  --color-field: #7F909B;        /* input borders, 3.3:1 on white */
+  --color-on-dark-muted: #C9D6E6;/* secondary text and inactive marks on ink/brand */
+  --color-success: #2D6A4F;
+  --color-warning: #8C5A0F;
+  --color-danger: #9E3A33;
+  --color-avail: #1D6A45;
+  --color-avail-soft: #E8F5EC;
+  --color-booked: #9B2C2C;
+  --color-booked-soft: #FDECEA;
+  --color-whatsapp: #1D6E44;     /* WhatsApp green dark enough for white text (6.2:1) */
+
+  /* Motion: confident deceleration for arrivals; exits run faster than entrances. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-quart: cubic-bezier(0.5, 0, 0.75, 0);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  --font-sans: var(--font-montserrat);
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
 }
 
 /* Font utility classes */
@@ -34,20 +63,16 @@ body {
   text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
 }
 
-/* Prevent text selection on interactive elements */
-h1, h2, h3, button, .interactive-text {
+/* Buttons only: headings stay selectable so guests can copy names and addresses. */
+button {
   user-select: none;
 }
 
-/* Enable smooth scrolling */
-html {
-  scroll-behavior: smooth;
-}
 
-html, body {
-  height: 100%;
-  overflow-x: hidden; /* Prevents horizontal scrolling */
-  overflow-y: auto; /* Enables vertical scrolling */
+/* Let the window scroll (not <body>): mobile browsers can then collapse their
+   address bar, and window scroll listeners and scroll restoration work. */
+body {
+  overflow-x: clip; /* Prevents horizontal scrolling without creating a scroll container */
 }
 
 .no-scroll {
@@ -55,18 +80,55 @@ html, body {
 }
 
 @layer utilities {
+  /* Content arriving after a step change or a load. */
   .animate-fadeIn {
-    animation: fadeIn 0.5s ease-in-out;
+    animation: fadeIn 320ms var(--ease-out-expo);
+  }
+
+  /* Scroll hint: three gentle nudges, then it rests. A hint, not an alarm. */
+  .animate-nudge {
+    animation: nudge 1.6s ease-in-out 1.2s 3;
+  }
+
+  /* One ripple when the WhatsApp button first appears, then still. */
+  .animate-ripple {
+    animation: ripple 1.4s var(--ease-out-expo) 1s 2 both;
   }
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes fadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes nudge {
+  0%, 100% { transform: translateY(0); }
+  45% { transform: translateY(6px); }
+}
+
+@keyframes ripple {
+  from { transform: scale(1); opacity: 0.55; }
+  to { transform: scale(1.6); opacity: 0; }
+}
+
+/* Reduced motion: no travel, no loops. State changes still fade so they stay legible. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fadeIn {
+    animation: fadeOnly 200ms ease-out;
+  }
+  .animate-nudge,
+  .animate-ripple {
+    animation: none;
   }
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/app/lib/supabase';
+import { findActiveBookings } from '@/app/lib/bookings';
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request) {
     try {
@@ -7,44 +9,25 @@ export async function GET(request: Request) {
         const checkIn = searchParams.get('checkIn');
         const checkOut = searchParams.get('checkOut');
 
-        if (!checkIn || !checkOut) {
+        if (!checkIn || !checkOut || !DATE_PATTERN.test(checkIn) || !DATE_PATTERN.test(checkOut)) {
             return NextResponse.json(
-                { error: 'checkIn and checkOut are required' },
+                { error: 'checkIn and checkOut are required (yyyy-MM-dd)' },
                 { status: 400 }
             );
         }
 
-        // Query for overlapping bookings that are paid or non-expired pending
-        // Uses half-open range logic: [check_in, check_out)
-        // A booking overlaps if: existing.check_in < requested.check_out AND existing.check_out > requested.check_in
-        const { data: overlapping, error } = await supabase
-            .from('bookings')
-            .select('id, check_in, check_out, payment_status, pending_expires_at')
-            .or(`payment_status.eq.paid,and(payment_status.eq.pending,pending_expires_at.gt.${new Date().toISOString()})`)
-            .lt('check_in', checkOut)
-            .gt('check_out', checkIn);
-
-        if (error) {
-            console.error('Error checking availability:', error);
-            return NextResponse.json(
-                { error: 'Failed to check availability' },
-                { status: 500 }
-            );
-        }
-
-        const isAvailable = !overlapping || overlapping.length === 0;
+        // Paid bookings and pending ones whose payment hold is still running.
+        // Half-open ranges [check_in, check_out): the checkout day is free.
+        const conflictingBookings = await findActiveBookings(checkIn, checkOut);
 
         return NextResponse.json({
-            available: isAvailable,
-            conflictingBookings: isAvailable ? [] : overlapping.map(b => ({
-                checkIn: b.check_in,
-                checkOut: b.check_out,
-            })),
+            available: conflictingBookings.length === 0,
+            conflictingBookings,
         });
     } catch (error) {
         console.error('Error checking availability:', error);
         return NextResponse.json(
-            { error: 'Internal server error' },
+            { error: 'Failed to check availability' },
             { status: 500 }
         );
     }

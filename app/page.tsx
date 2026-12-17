@@ -28,6 +28,7 @@ const playfair = Playfair_Display({
 export default function Home() {
   return (
     <div className={`${montserrat.variable} ${playfair.variable} font-sans`}>
+      <main>
       {/* Hero Section */}
       <Hero />
 
@@ -51,6 +52,7 @@ export default function Home() {
 
       {/* FAQ Section */}
       <Faq />
+      </main>
 
       {/* Footer */}
       <Footer />

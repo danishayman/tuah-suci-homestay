@@ -50,9 +50,7 @@ export const metadata: Metadata = {
       "max-snippet": -1
     }
   },
-  verification: {
-    google: "your-google-site-verification-code-here"
-  }
+  // Add `verification: { google: "<code>" }` here once Search Console issues a code.
 };
 
 export default function RootLayout({
@@ -61,12 +59,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ms" className="scroll-smooth">
+    <html lang="ms" className="motion-safe:scroll-smooth">
       <head>
         <meta name="apple-mobile-web-app-title" content="Homestay" />
         <meta name="theme-color" content="#27548A" />
         <meta name="msapplication-TileColor" content="#27548A" />
-        <link rel="canonical" href="https://tuahsuci.vercel.app" />
         <StructuredData type="homepage" />
       </head>
       <body className="antialiased" suppressHydrationWarning={true}>
