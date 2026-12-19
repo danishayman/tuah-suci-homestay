@@ -7,23 +7,102 @@ const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
 const escapeHtml = (value: string) =>
     value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Sends a Telegram message to the owner. Returns false if not configured or it failed. */
-export async function sendTelegram(text: string): Promise<boolean> {
+/** Turns HTML written for Telegram back into plain text, for the fallback send. */
+const htmlToPlainText = (html: string) =>
+    html
+        .replace(/<a href="([^"]*)">([^<]*)<\/a>/g, '$2: $1')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&quot;/g, '"')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+
+/**
+ * Sends a Telegram message to the owner. `html` uses Telegram's HTML formatting, so every
+ * value in it must go through escapeHtml. If Telegram cannot parse it, the message is sent
+ * again as plain text so the owner is never left without it. Returns false if not
+ * configured or it failed.
+ */
+export async function sendTelegram(html: string): Promise<boolean> {
     const token = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHAT_ID;
     if (!token || !chatId) return false;
-    try {
-        const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const send = (body: Record<string, unknown>) =>
+        fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ chat_id: chatId, text }),
+            body: JSON.stringify({ chat_id: chatId, link_preview_options: { is_disabled: true }, ...body }),
         });
+    try {
+        let response = await send({ text: html, parse_mode: 'HTML' });
+        if (response.status === 400) {
+            console.error('Telegram rejected HTML, sending as plain text:', await response.text());
+            response = await send({ text: htmlToPlainText(html) });
+        }
         if (!response.ok) console.error('Telegram error:', response.status, await response.text());
         return response.ok;
     } catch (error) {
         console.error('Telegram error:', error);
         return false;
     }
+}
+
+/**
+ * A guest's phone number in the form WhatsApp links need: digits only, with the
+ * country code. Malaysian numbers typed locally (012-345 6789, 12-345 6789) get 60.
+ * Returns null when the number is too short or long to be real.
+ */
+export function toWhatsAppNumber(phone: string): string | null {
+    let digits = phone.replace(/\D/g, '');
+    if (phone.trim().startsWith('+')) {
+        // Already international, e.g. +60 12-345 6789 or +65 9123 4567.
+    } else if (digits.startsWith('00')) {
+        digits = digits.slice(2); // 0060... international dialling prefix
+    } else if (digits.startsWith('0')) {
+        digits = `60${digits.slice(1)}`; // 012-345 6789
+    } else if (digits.startsWith('1') && digits.length >= 9 && digits.length <= 10) {
+        digits = `60${digits}`; // 12-345 6789, local number without the leading 0
+    }
+    return digits.length >= 10 && digits.length <= 15 ? digits : null;
+}
+
+/** A link that opens WhatsApp on the owner's phone with a message to the guest ready to send. */
+export function whatsAppLink(phone: string, message: string): string | null {
+    const number = toWhatsAppNumber(phone);
+    return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
+}
+
+/** A Telegram line with a tap-to-send WhatsApp link, or a note when the number is unusable. */
+function whatsAppLine(booking: Booking, label: string, message: string): string {
+    const link = whatsAppLink(booking.guest_phone, message);
+    return link
+        ? `📲 <a href="${escapeHtml(link)}">${escapeHtml(label)}</a>`
+        : `⚠️ Nombor telefon ${escapeHtml(booking.guest_phone)} tidak sah untuk WhatsApp - hantar pautan secara manual.`;
+}
+
+function confirmationWhatsApp(booking: Booking): string {
+    const balance = balanceDue(booking);
+    return [
+        `Salam ${booking.guest_name}, terima kasih kerana menempah Tuah Suci Homestay.`,
+        '',
+        `Tempahan anda pada ${booking.check_in} hingga ${booking.check_out} (${booking.total_nights} malam) telah disahkan. Deposit ${money(booking.deposit_amount)} telah diterima.`,
+        ...(balance > 0
+            ? ['', `Baki ${money(balance)} perlu dibayar dalam talian pada hari daftar masuk, sebelum mengambil kunci. Pautan bayaran akan dihantar pada pagi itu.`]
+            : []),
+        '',
+        `Butiran tempahan anda: ${statusUrl(booking.id)}`,
+    ].join('\n');
+}
+
+function balanceWhatsApp(booking: Booking): string {
+    return [
+        `Salam ${booking.guest_name}, hari ini tarikh daftar masuk anda di Tuah Suci Homestay.`,
+        '',
+        `Sila bayar baki ${money(balanceDue(booking))} di pautan ini sebelum mengambil kunci:`,
+        statusUrl(booking.id),
+        '',
+        'Terima kasih!',
+    ].join('\n');
 }
 
 async function sendEmail(message: { to: string; bcc?: string; subject: string; html: string }): Promise<boolean> {
@@ -44,11 +123,12 @@ async function sendEmail(message: { to: string; bcc?: string; subject: string; h
     }
 }
 
+/** Booking details for the owner's Telegram messages, HTML-escaped. */
 function bookingLines(booking: Booking): string[] {
     return [
-        `Nama: ${booking.guest_name}`,
-        `Telefon: ${booking.guest_phone}`,
-        `Emel: ${booking.guest_email}`,
+        `Nama: ${escapeHtml(booking.guest_name)}`,
+        `Telefon: ${escapeHtml(booking.guest_phone)}`,
+        `Emel: ${escapeHtml(booking.guest_email)}`,
         `Daftar masuk: ${booking.check_in}`,
         `Daftar keluar: ${booking.check_out}`,
         `Malam: ${booking.total_nights}`,
@@ -57,6 +137,7 @@ function bookingLines(booking: Booking): string[] {
         `Deposit: ${money(booking.deposit_amount)}`,
         `Baki: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'DIBAYAR' : 'belum dibayar'})`,
         `ID: ${booking.id}`,
+        `Pautan tetamu: ${statusUrl(booking.id)}`,
     ];
 }
 
@@ -88,6 +169,8 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
         calendarUpdated
             ? '📅 Kalendar telah dikemas kini.'
             : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
+        '',
+        whatsAppLine(booking, `Hantar pengesahan kepada ${booking.guest_name} di WhatsApp`, confirmationWhatsApp(booking)),
     ].join('\n');
 
     const rows: [string, string][] = [
@@ -130,7 +213,7 @@ ${CONTACT}
 export async function notifyBalancePaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
     await sendTelegram(
         [
-            `💰 BAKI DIBAYAR - ${booking.guest_name} boleh ambil kunci`,
+            `💰 BAKI DIBAYAR - ${escapeHtml(booking.guest_name)} boleh ambil kunci`,
             '',
             ...bookingLines(booking),
             '',
@@ -164,8 +247,13 @@ ${CONTACT}
 export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
     const lines = bookings.map((b) =>
         b.balance_status === 'paid'
-            ? `✅ ${b.guest_name} (${b.guest_count} org, ${b.total_nights} malam) - LUNAS`
-            : `⏳ ${b.guest_name} (${b.guest_count} org, ${b.total_nights} malam) - baki ${money(balanceDue(b))} belum dibayar - ${b.guest_phone}`
+            ? `✅ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - LUNAS`
+            : [
+                  `⏳ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - baki ${money(balanceDue(b))} belum dibayar - ${escapeHtml(b.guest_phone)}`,
+                  `   Pautan bayaran: ${statusUrl(b.id)}`,
+                  `   ${whatsAppLine(b, `Hantar pautan bayaran kepada ${b.guest_name} di WhatsApp`, balanceWhatsApp(b))}`,
+                  '',
+              ].join('\n')
     );
     await sendTelegram(
         [
@@ -185,7 +273,7 @@ export async function notifyRefundNeeded(booking: Booking): Promise<void> {
             '🚨 BAYARAN DITERIMA TETAPI TARIKH SUDAH DITEMPAH - perlu bayar balik',
             '',
             ...bookingLines(booking),
-            `CHIP purchase: ${booking.chip_purchase_id}`,
+            `CHIP purchase: ${escapeHtml(String(booking.chip_purchase_id))}`,
         ].join('\n')
     );
 }
