@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server';
+import { getSupabase, Booking } from '@/app/lib/supabase';
+import { settleBalance } from '@/app/lib/bookings';
+import { todayInMalaysia } from '@/app/lib/pricing';
+import { sendBalanceReminder, sendCheckInSummary } from '@/app/lib/notify';
+
+/**
+ * Runs every morning (vercel.json). For each confirmed booking checking in today:
+ * emails the guest the link to pay the balance, once, and sends the owner a Telegram
+ * summary of today's check-ins and whether each balance is paid.
+ *
+ * Vercel sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set.
+ */
+export async function GET(request: Request) {
+    const secret = process.env.CRON_SECRET;
+    if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    try {
+        const db = getSupabase();
+        const today = todayInMalaysia();
+        const { data, error } = await db
+            .from('bookings')
+            .select('*')
+            .eq('payment_status', 'paid')
+            .eq('check_in', today)
+            .order('created_at');
+        if (error) throw error;
+
+        const checkIns: Booking[] = [];
+        let emailed = 0;
+        for (const row of (data || []) as Booking[]) {
+            let booking = row;
+            try {
+                booking = await settleBalance(booking);
+            } catch (settleError) {
+                console.error(`Booking ${booking.id}: could not check balance with CHIP`, settleError);
+            }
+
+            if (booking.balance_status === 'unpaid' && !booking.balance_reminder_sent_at) {
+                // Claim the reminder first so a repeated run cannot email twice.
+                const { data: claimed } = await db
+                    .from('bookings')
+                    .update({ balance_reminder_sent_at: new Date().toISOString() })
+                    .eq('id', booking.id)
+                    .is('balance_reminder_sent_at', null)
+                    .select('id')
+                    .maybeSingle();
+                if (claimed && (await sendBalanceReminder(booking))) emailed += 1;
+            }
+            checkIns.push(booking);
+        }
+
+        if (checkIns.length > 0) await sendCheckInSummary(today, checkIns);
+        return NextResponse.json({ date: today, checkIns: checkIns.length, emailed });
+    } catch (error) {
+        console.error('Check-in reminder job failed:', error);
+        return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    }
+}

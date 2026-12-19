@@ -69,6 +69,13 @@ export async function isBlockedInCalendar(checkIn: string, checkOut: string): Pr
     });
 }
 
+function balanceLine(booking: Booking): string {
+    const balance = (booking.total_amount - booking.deposit_amount) / 100;
+    return booking.balance_status === 'paid'
+        ? `Baki: RM${balance.toFixed(2)} (DIBAYAR)`
+        : `Baki: RM${balance.toFixed(2)} (belum dibayar - dibayar pada hari daftar masuk)`;
+}
+
 /** Adds the paid booking to the calendar as an all-day event. Returns the event id. */
 export async function createBookingEvent(booking: Booking): Promise<string> {
     const calendarId = process.env.GOOGLE_CALENDAR_ID;
@@ -88,7 +95,9 @@ export async function createBookingEvent(booking: Booking): Promise<string> {
                     `Emel: ${booking.guest_email}`,
                     `Tetamu: ${booking.guest_count}`,
                     `Malam: ${booking.total_nights}`,
-                    `Bayaran: RM${(booking.total_amount / 100).toFixed(2)} (dibayar)`,
+                    `Jumlah: RM${(booking.total_amount / 100).toFixed(2)}`,
+                    `Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (dibayar)`,
+                    balanceLine(booking),
                     `ID Tempahan: ${booking.id}`,
                 ].join('\n'),
                 // All-day events use an exclusive end date, so checkout day stays free.
@@ -101,4 +110,24 @@ export async function createBookingEvent(booking: Booking): Promise<string> {
         if (status !== 409) throw error; // 409 = event already exists
     }
     return eventId;
+}
+
+/** Marks the balance as paid on the booking's calendar event. */
+export async function markBalancePaidInCalendar(booking: Booking): Promise<void> {
+    const calendarId = process.env.GOOGLE_CALENDAR_ID;
+    if (!calendarId || !booking.calendar_event_id) return;
+    const calendar = calendarClient();
+    const { data: event } = await calendar.events.get({ calendarId, eventId: booking.calendar_event_id });
+    const description = (event.description || '')
+        .split('\n')
+        .filter((line) => !line.startsWith('Baki:'))
+        .concat(balanceLine(booking))
+        .join('\n');
+    // Keep "TEMPAHAN" in the title: it is what makes the event block dates.
+    const summary = event.summary || `TEMPAHAN - ${booking.guest_name}`;
+    await calendar.events.patch({
+        calendarId,
+        eventId: booking.calendar_event_id,
+        requestBody: { summary: summary.endsWith(' - LUNAS') ? summary : `${summary} - LUNAS`, description },
+    });
 }

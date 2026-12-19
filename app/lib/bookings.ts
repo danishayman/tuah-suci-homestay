@@ -1,13 +1,17 @@
 import { getSupabase, Booking, PublicBooking } from './supabase';
-import { getPurchase, ChipPurchase } from './chip';
-import { createBookingEvent } from './calendar';
-import { notifyBookingPaid, notifyRefundNeeded } from './notify';
+import { createPurchase, getPurchase, ChipPurchase } from './chip';
+import { createBookingEvent, markBalancePaidInCalendar } from './calendar';
+import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
+import { balanceDue, isBalanceWindowOpen, todayInMalaysia } from './pricing';
+import { chipCallbackUrl, statusUrl } from './site';
 
-export const PRICE_PER_NIGHT_CENTS = 35000; // RM350
+export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
+export { statusUrl, chipCallbackUrl } from './site';
 export const HOLD_MINUTES = 30;
 export const MAX_NIGHTS = 30;
 
 const EXCLUSION_VIOLATION = '23P01';
+
 
 export function toPublicBooking(booking: Booking): PublicBooking {
     return {
@@ -18,7 +22,9 @@ export function toPublicBooking(booking: Booking): PublicBooking {
         check_out: booking.check_out,
         total_nights: booking.total_nights,
         total_amount: booking.total_amount,
+        deposit_amount: booking.deposit_amount,
         payment_status: booking.payment_status,
+        balance_status: booking.balance_status,
     };
 }
 
@@ -95,8 +101,8 @@ export async function settleBooking(booking: Booking): Promise<Booking> {
 async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Booking> {
     const db = getSupabase();
     const paidTotal = purchase.purchase?.total;
-    if (typeof paidTotal === 'number' && paidTotal !== booking.total_amount) {
-        console.error(`Booking ${booking.id}: CHIP total ${paidTotal} != expected ${booking.total_amount}`);
+    if (typeof paidTotal === 'number' && paidTotal !== booking.deposit_amount) {
+        console.error(`Booking ${booking.id}: CHIP deposit total ${paidTotal} != expected ${booking.deposit_amount}`);
         return booking;
     }
 
@@ -147,4 +153,119 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
     }
     await notifyBookingPaid(paid, calendarUpdated);
     return paid;
+}
+
+// ---------------------------------------------------------------------------
+// Balance: paid online from check-in day until check-out day.
+// ---------------------------------------------------------------------------
+
+// CHIP statuses in which a purchase can still be paid.
+const PAYABLE_STATUSES = new Set(['created', 'viewed', 'pending_execute', 'pending_charge']);
+
+/**
+ * Brings the balance in line with what CHIP says, and returns the current row.
+ * The ONLY place a balance becomes 'paid'; like settleBooking it asks CHIP directly.
+ */
+export async function settleBalance(booking: Booking): Promise<Booking> {
+    if (booking.payment_status !== 'paid' || booking.balance_status === 'paid' || !booking.balance_chip_purchase_id) {
+        return booking;
+    }
+    const purchase = await getPurchase(booking.balance_chip_purchase_id);
+    if (purchase.status !== 'paid') return booking;
+
+    const paidTotal = purchase.purchase?.total;
+    if (typeof paidTotal === 'number' && paidTotal !== balanceDue(booking)) {
+        console.error(`Booking ${booking.id}: CHIP balance total ${paidTotal} != expected ${balanceDue(booking)}`);
+        return booking;
+    }
+
+    const now = new Date().toISOString();
+    // Conditional update: only one caller moves the balance to 'paid' and notifies.
+    const { data, error } = await getSupabase()
+        .from('bookings')
+        .update({ balance_status: 'paid', balance_paid_at: now, updated_at: now })
+        .eq('id', booking.id)
+        .eq('balance_status', 'unpaid')
+        .eq('balance_chip_purchase_id', purchase.id)
+        .select()
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) return reload(booking.id, booking);
+
+    const paid = data as Booking;
+    let calendarUpdated = false;
+    if (paid.calendar_event_id) {
+        try {
+            await markBalancePaidInCalendar(paid);
+            calendarUpdated = true;
+        } catch (calendarError) {
+            console.error(`Booking ${paid.id}: failed to mark balance paid in calendar`, calendarError);
+        }
+    }
+    await notifyBalancePaid(paid, calendarUpdated);
+    return paid;
+}
+
+export type BalancePaymentResult =
+    | { ok: true; checkoutUrl: string }
+    | { ok: false; reason: 'not_confirmed' | 'already_paid' | 'too_early' | 'too_late' };
+
+/**
+ * Returns a CHIP checkout link for the balance, reusing the current one while it can
+ * still be paid. Refuses outside check-in day .. check-out day (Malaysia time).
+ */
+export async function startBalancePayment(booking: Booking): Promise<BalancePaymentResult> {
+    if (booking.payment_status !== 'paid') return { ok: false, reason: 'not_confirmed' };
+
+    booking = await settleBalance(booking);
+    if (booking.balance_status === 'paid' || balanceDue(booking) <= 0) return { ok: false, reason: 'already_paid' };
+    const today = todayInMalaysia();
+    if (!isBalanceWindowOpen(booking.check_in, booking.check_out, today)) {
+        return { ok: false, reason: today < booking.check_in ? 'too_early' : 'too_late' };
+    }
+
+    if (booking.balance_chip_purchase_id && booking.balance_checkout_url) {
+        const current = await getPurchase(booking.balance_chip_purchase_id);
+        if (PAYABLE_STATUSES.has(current.status)) {
+            return { ok: true, checkoutUrl: booking.balance_checkout_url };
+        }
+    }
+
+    const purchase = await createPurchase({
+        reference: `${booking.id}-baki`,
+        email: booking.guest_email,
+        fullName: booking.guest_name,
+        productName: `Tuah Suci Homestay - baki ${booking.total_nights} malam (${booking.check_in} hingga ${booking.check_out})`,
+        amountCents: balanceDue(booking),
+        // Payable until the end of check-out day, Malaysia time.
+        dueAt: new Date(`${booking.check_out}T23:59:59+08:00`),
+        returnUrl: `${statusUrl(booking.id)}&baki=1`,
+        callbackUrl: chipCallbackUrl(),
+    });
+
+    // Compare-and-swap on the previous purchase id, so two clicks at once cannot leave
+    // the guest paying a purchase we no longer track.
+    let query = getSupabase()
+        .from('bookings')
+        .update({
+            balance_chip_purchase_id: purchase.id,
+            balance_checkout_url: purchase.checkout_url,
+            updated_at: new Date().toISOString(),
+        })
+        .eq('id', booking.id)
+        .eq('balance_status', 'unpaid');
+    query = booking.balance_chip_purchase_id
+        ? query.eq('balance_chip_purchase_id', booking.balance_chip_purchase_id)
+        : query.is('balance_chip_purchase_id', null);
+    const { data, error } = await query.select().maybeSingle();
+    if (error) throw error;
+
+    if (!data) {
+        // Another request replaced the purchase first: send the guest to that one.
+        const latest = await reload(booking.id, booking);
+        if (latest.balance_status === 'paid') return { ok: false, reason: 'already_paid' };
+        if (latest.balance_checkout_url) return { ok: true, checkoutUrl: latest.balance_checkout_url };
+        throw new Error(`Booking ${booking.id}: balance purchase lost a race and none is stored`);
+    }
+    return { ok: true, checkoutUrl: purchase.checkout_url };
 }

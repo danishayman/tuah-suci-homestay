@@ -3,14 +3,16 @@ import { getSupabase, Booking } from '@/app/lib/supabase';
 import { createPurchase } from '@/app/lib/chip';
 import { isBlockedInCalendar } from '@/app/lib/calendar';
 import {
+    chipCallbackUrl,
+    depositFor,
     findActiveBookings,
     releaseStaleHolds,
+    statusUrl,
     HOLD_MINUTES,
     MAX_NIGHTS,
     PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
-
-const BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
+import { todayInMalaysia } from '@/app/lib/pricing';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAKEN_MESSAGE = 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.';
@@ -60,8 +62,7 @@ export async function POST(request: Request) {
         if (checkOutTime <= checkInTime) {
             return fail('Tarikh daftar keluar mestilah selepas tarikh daftar masuk', 400);
         }
-        const todayInMalaysia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
-        if (checkIn < todayInMalaysia) {
+        if (checkIn < todayInMalaysia()) {
             return fail('Tarikh daftar masuk telah berlalu', 400);
         }
 
@@ -71,6 +72,8 @@ export async function POST(request: Request) {
             return fail(`Tempahan maksimum ialah ${MAX_NIGHTS} malam`, 400);
         }
         const totalAmountCents = totalNights * PRICE_PER_NIGHT_CENTS;
+        // Only the deposit is charged now; the balance is paid online from check-in day.
+        const depositCents = depositFor(totalNights, totalAmountCents);
 
         // Free up dates held by abandoned checkouts, then check both sources of bookings.
         await releaseStaleHolds(checkIn, checkOut);
@@ -95,6 +98,8 @@ export async function POST(request: Request) {
                 check_out: checkOut,
                 total_nights: totalNights,
                 total_amount: totalAmountCents,
+                deposit_amount: depositCents,
+                balance_status: depositCents >= totalAmountCents ? 'paid' : 'unpaid',
                 payment_status: 'pending',
                 pending_expires_at: holdExpiresAt.toISOString(),
             })
@@ -109,19 +114,17 @@ export async function POST(request: Request) {
         }
         const booking = data as Booking;
 
-        const statusUrl = `${BASE_URL}/booking/status?id=${booking.id}`;
         let purchase;
         try {
             purchase = await createPurchase({
                 reference: booking.id,
                 email: guestEmail,
                 fullName: guestName,
-                productName: `Tuah Suci Homestay - ${totalNights} malam (${checkIn} hingga ${checkOut})`,
-                amountCents: totalAmountCents,
+                productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${checkIn} hingga ${checkOut})`,
+                amountCents: depositCents,
                 dueAt: holdExpiresAt,
-                returnUrl: statusUrl,
-                // CHIP only calls public https URLs. Locally, the status page confirms the payment instead.
-                callbackUrl: BASE_URL.startsWith('https://') ? `${BASE_URL}/api/chip-callback` : undefined,
+                returnUrl: statusUrl(booking.id),
+                callbackUrl: chipCallbackUrl(),
             });
         } catch (chipError) {
             console.error('CHIP error:', chipError);
@@ -145,6 +148,7 @@ export async function POST(request: Request) {
             bookingId: booking.id,
             totalNights,
             totalAmount: totalAmountCents / 100,
+            depositAmount: depositCents / 100,
         });
     } catch (error) {
         console.error('Error creating booking:', error);

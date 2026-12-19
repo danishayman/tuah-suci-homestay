@@ -4,8 +4,9 @@ import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { format, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, isBefore, isAfter, startOfDay, addDays } from 'date-fns';
 import { ms } from 'date-fns/locale';
 import Link from 'next/link';
+import { depositFor, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
 
-const PRICE_PER_NIGHT = 350;
+const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
 // Mirrors MAX_NIGHTS in app/lib/bookings.ts and the guest limit in the create-booking route,
 // so guests hear about a limit while choosing dates rather than after they press Pay.
 const MAX_NIGHTS = 30;
@@ -113,6 +114,9 @@ export default function BookingPage() {
         ? differenceInCalendarDays(selectedCheckOut, selectedCheckIn)
         : 0;
     const totalAmount = totalNights * PRICE_PER_NIGHT;
+    // Shown to the guest only; the server computes the amount it charges with the same rule.
+    const depositAmount = depositFor(totalNights, totalAmount * 100) / 100;
+    const balanceAmount = totalAmount - depositAmount;
 
     // Month navigation
     const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
@@ -314,7 +318,7 @@ export default function BookingPage() {
                 }),
             });
         } catch {
-            setError('Tiada sambungan internet. Semak sambungan anda dan tekan Bayar Sekarang sekali lagi.');
+            setError('Tiada sambungan internet. Semak sambungan anda dan tekan Bayar Deposit sekali lagi.');
             setIsSubmitting(false);
             return;
         }
@@ -491,6 +495,9 @@ export default function BookingPage() {
                                 <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-2">
                                     <span className="text-ink-muted font-montserrat">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                     <span className="text-2xl font-playfair font-bold text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
+                                    <span className="w-full text-sm text-ink-muted font-montserrat">
+                                        Bayar deposit RM{depositAmount} sekarang, baki RM{balanceAmount.toLocaleString('ms-MY')} pada hari daftar masuk.
+                                    </span>
                                 </div>
                             )}
 
@@ -564,13 +571,17 @@ export default function BookingPage() {
                                                 const isCheckOut = Boolean(selectedCheckOut && isSameDay(day, selectedCheckOut));
                                                 const inRange = isInSelectedRange(day);
                                                 const isClickable = !booked && !isPast;
+                                                // A booked night inside the chosen stay (typed into the date boxes).
+                                                // The check-out day is not a night, so a booked check-out day is fine.
+                                                const bookedNight = booked && !isPast && (isCheckIn || inRange);
 
-                                                const stateLabel = isCheckIn ? 'tarikh daftar masuk'
-                                                    : isCheckOut ? 'tarikh daftar keluar'
-                                                        : inRange ? 'dalam tempoh pilihan'
-                                                            : isPast ? 'telah berlalu'
-                                                                : booked ? 'telah ditempah'
-                                                                    : 'tersedia';
+                                                const stateLabel = bookedNight ? `${isCheckIn ? 'tarikh daftar masuk' : 'dalam tempoh pilihan'}, tetapi telah ditempah`
+                                                    : isCheckIn ? 'tarikh daftar masuk'
+                                                        : isCheckOut ? 'tarikh daftar keluar'
+                                                            : inRange ? 'dalam tempoh pilihan'
+                                                                : isPast ? 'telah berlalu'
+                                                                    : booked ? 'telah ditempah'
+                                                                        : 'tersedia';
 
                                                 return (
                                                     <button
@@ -587,12 +598,13 @@ export default function BookingPage() {
                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
                               disabled:cursor-default
                               ${isPast ? 'text-ink-faint' : ''}
-                              ${booked && !isPast ? 'bg-booked-soft text-booked line-through decoration-booked/60' : ''}
+                              ${booked && !isPast && !isCheckOut ? 'bg-booked-soft text-booked line-through decoration-booked/60' : ''}
+                              ${bookedNight ? 'ring-2 ring-booked font-bold' : ''}
                               ${!booked && !isPast && !isCheckIn && !isCheckOut && !inRange ? 'bg-avail-soft text-avail hover:bg-avail/15 cursor-pointer' : ''}
-                              ${isCheckIn ? 'bg-brand text-white font-bold' : ''}
+                              ${isCheckIn && !bookedNight ? 'bg-brand text-white font-bold' : ''}
                               ${isCheckOut ? 'bg-ink text-white font-bold' : ''}
-                              ${inRange ? 'bg-brand/15 text-ink' : ''}
-                              ${isToday && !isCheckIn && !isCheckOut ? 'ring-2 ring-brand' : ''}
+                              ${inRange && !bookedNight ? 'bg-brand/15 text-ink' : ''}
+                              ${isToday && !isCheckIn && !isCheckOut && !bookedNight ? 'ring-2 ring-brand' : ''}
                               ${isClickable ? 'motion-safe:hover:scale-105' : ''}
                             `}
                                                     >
@@ -807,9 +819,13 @@ export default function BookingPage() {
                                         <span className="text-ink-muted">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                         <span className="text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     </div>
+                                    <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-gray-200">
+                                        <span className="text-ink-muted">Baki, dibayar dalam talian pada hari daftar masuk</span>
+                                        <span className="text-ink">RM{balanceAmount.toLocaleString('ms-MY')}</span>
+                                    </div>
                                     <div className="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
-                                        <span className="font-montserrat font-bold text-ink">Jumlah</span>
-                                        <span className="font-playfair font-bold text-3xl text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
+                                        <span className="font-montserrat font-bold text-ink">Deposit perlu dibayar sekarang</span>
+                                        <span className="font-playfair font-bold text-3xl text-ink">RM{depositAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                 </div>
 
@@ -822,9 +838,13 @@ export default function BookingPage() {
                                     <svg className="w-5 h-5 shrink-0 text-blue-700 mt-px" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
-                                    <p className="text-sm text-blue-700 font-montserrat">
-                                        Tarikh anda disimpan selama <strong>30 minit</strong> selepas pembayaran dimulakan.
-                                    </p>
+                                    <div className="text-sm text-blue-700 font-montserrat space-y-1">
+                                        <p>Tarikh anda disimpan selama <strong>30 minit</strong> selepas pembayaran dimulakan.</p>
+                                        <p>
+                                            Deposit RM{depositAmount} <strong>tidak akan dikembalikan</strong> jika tempahan dibatalkan.
+                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} dibayar secara dalam talian pada hari daftar masuk, sebelum kunci diserahkan.
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -859,7 +879,7 @@ export default function BookingPage() {
                                         Memproses…
                                     </span>
                                 ) : (
-                                    `Bayar Sekarang — RM${totalAmount.toLocaleString('ms-MY')}`
+                                    `Bayar Deposit — RM${depositAmount.toLocaleString('ms-MY')}`
                                 )}
                             </button>
                         </div>

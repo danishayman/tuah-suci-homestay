@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
-import { settleBooking, toPublicBooking } from '@/app/lib/bookings';
+import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/bookings';
+import { isBalanceWindowOpen } from '@/app/lib/pricing';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,6 +24,7 @@ export async function GET(request: Request) {
         try {
             // Also covers a callback that has not arrived yet (or cannot, on localhost).
             booking = await settleBooking(booking);
+            booking = await settleBalance(booking);
         } catch (settleError) {
             console.error(`Booking ${id}: could not check payment with CHIP`, settleError);
         }
@@ -31,6 +33,10 @@ export async function GET(request: Request) {
             {
                 booking: toPublicBooking(booking),
                 checkoutUrl: booking.payment_status === 'pending' ? booking.checkout_url : null,
+                balanceOpen:
+                    booking.payment_status === 'paid' &&
+                    booking.balance_status === 'unpaid' &&
+                    isBalanceWindowOpen(booking.check_in, booking.check_out),
             },
             { headers: { 'Cache-Control': 'no-store' } }
         );

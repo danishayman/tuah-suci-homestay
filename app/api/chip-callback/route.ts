@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
-import { settleBooking } from '@/app/lib/bookings';
+import { settleBalance, settleBooking } from '@/app/lib/bookings';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * CHIP calls this (success_callback) when a purchase is paid.
+ * CHIP calls this (success_callback) when a purchase is paid: either a booking's
+ * deposit or its balance.
  *
  * The request body is treated only as a hint that "purchase X changed": we look up
  * the booking we created for that purchase and then ask CHIP's API directly, with
@@ -23,15 +24,19 @@ export async function POST(request: Request) {
         const { data, error } = await getSupabase()
             .from('bookings')
             .select('*')
-            .eq('chip_purchase_id', purchaseId)
+            .or(`chip_purchase_id.eq.${purchaseId},balance_chip_purchase_id.eq.${purchaseId}`)
             .maybeSingle();
         if (error) throw error;
         if (!data) {
             return NextResponse.json({ error: 'Unknown purchase' }, { status: 404 });
         }
 
-        const booking = await settleBooking(data as Booking);
-        console.log(`CHIP callback: booking ${booking.id} is ${booking.payment_status}`);
+        const found = data as Booking;
+        const booking =
+            found.balance_chip_purchase_id === purchaseId ? await settleBalance(found) : await settleBooking(found);
+        console.log(
+            `CHIP callback: booking ${booking.id} deposit ${booking.payment_status}, balance ${booking.balance_status}`
+        );
         return NextResponse.json({ success: true });
     } catch (error) {
         // A 500 makes CHIP retry the callback later.

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { findActiveBookings } from '@/app/lib/bookings';
+import { isBlockedInCalendar } from '@/app/lib/calendar';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -18,10 +19,15 @@ export async function GET(request: Request) {
 
         // Paid bookings and pending ones whose payment hold is still running.
         // Half-open ranges [check_in, check_out): the checkout day is free.
-        const conflictingBookings = await findActiveBookings(checkIn, checkOut);
+        // Dates blocked by hand in Google Calendar count too, exactly as create-booking
+        // checks them, so a guest learns the dates are taken before filling in the form.
+        const [conflictingBookings, blockedInCalendar] = await Promise.all([
+            findActiveBookings(checkIn, checkOut),
+            isBlockedInCalendar(checkIn, checkOut),
+        ]);
 
         return NextResponse.json({
-            available: conflictingBookings.length === 0,
+            available: conflictingBookings.length === 0 && !blockedInCalendar,
             conflictingBookings,
         });
     } catch (error) {

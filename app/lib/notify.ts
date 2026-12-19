@@ -1,4 +1,6 @@
 import type { Booking } from './supabase';
+import { balanceDue } from './pricing';
+import { statusUrl } from './site';
 
 const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
 
@@ -52,36 +54,60 @@ function bookingLines(booking: Booking): string[] {
         `Malam: ${booking.total_nights}`,
         `Tetamu: ${booking.guest_count}`,
         `Jumlah: ${money(booking.total_amount)}`,
+        `Deposit: ${money(booking.deposit_amount)}`,
+        `Baki: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'DIBAYAR' : 'belum dibayar'})`,
         `ID: ${booking.id}`,
     ];
 }
 
-/** Tells the owner (Telegram) and the guest (email, owner on bcc) that a booking is paid. */
-export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
-    const ownerText = [
-        '✅ Tempahan baharu DIBAYAR - Tuah Suci Homestay',
-        '',
-        ...bookingLines(booking),
-        '',
-        calendarUpdated
-            ? '📅 Kalendar telah dikemas kini.'
-            : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
-    ].join('\n');
-
-    const rows = [
-        ['Nama', booking.guest_name],
-        ['Daftar masuk', booking.check_in],
-        ['Daftar keluar', booking.check_out],
-        ['Bilangan malam', String(booking.total_nights)],
-        ['Bilangan tetamu', String(booking.guest_count)],
-        ['Jumlah dibayar', money(booking.total_amount)],
-        ['ID tempahan', booking.id],
-    ]
+function detailsTable(rows: [string, string][]): string {
+    const cells = rows
         .map(
             ([label, value]) =>
                 `<tr><td style="padding:6px 16px 6px 0;color:#666">${label}</td><td style="padding:6px 0"><strong>${escapeHtml(value)}</strong></td></tr>`
         )
         .join('');
+    return `<table style="border-collapse:collapse">${cells}</table>`;
+}
+
+function payButton(booking: Booking, label: string): string {
+    return `<p style="margin:24px 0"><a href="${statusUrl(booking.id)}" style="background:#183B4E;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${label}</a></p>`;
+}
+
+const CONTACT = '<p>Sebarang pertanyaan, hubungi kami di WhatsApp: <a href="https://wa.me/60175240056">+60 17-524 0056</a>.</p>';
+
+/** Tells the owner (Telegram) and the guest (email, owner on bcc) that a deposit is paid. */
+export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
+    const balance = balanceDue(booking);
+    const ownerText = [
+        `✅ Tempahan baharu - DEPOSIT ${money(booking.deposit_amount)} DIBAYAR`,
+        '',
+        ...bookingLines(booking),
+        '',
+        ...(balance > 0 ? [`Baki ${money(balance)} dibayar dalam talian pada hari daftar masuk (${booking.check_in}).`] : []),
+        calendarUpdated
+            ? '📅 Kalendar telah dikemas kini.'
+            : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
+    ].join('\n');
+
+    const rows: [string, string][] = [
+        ['Nama', booking.guest_name],
+        ['Daftar masuk', booking.check_in],
+        ['Daftar keluar', booking.check_out],
+        ['Bilangan malam', String(booking.total_nights)],
+        ['Bilangan tetamu', String(booking.guest_count)],
+        ['Jumlah', money(booking.total_amount)],
+        ['Deposit dibayar', money(booking.deposit_amount)],
+        ...(balance > 0 ? [['Baki', `${money(balance)} (pada hari daftar masuk)`] as [string, string]] : []),
+        ['ID tempahan', booking.id],
+    ];
+
+    const balanceHtml =
+        balance > 0
+            ? `<p><strong>Baki ${money(balance)}</strong> perlu dibayar secara dalam talian pada hari daftar masuk (<strong>${booking.check_in}</strong>), sebelum kunci diserahkan. Butang pembayaran akan dibuka pada hari tersebut di halaman tempahan anda, dan kami akan menghantar peringatan melalui emel pada pagi itu.</p>
+${payButton(booking, 'Lihat tempahan saya')}
+<p style="color:#666;font-size:13px">Deposit ${money(booking.deposit_amount)} tidak akan dikembalikan sekiranya tempahan dibatalkan.</p>`
+            : '';
 
     await Promise.all([
         sendTelegram(ownerText),
@@ -91,12 +117,65 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             subject: `Tempahan disahkan - Tuah Suci Homestay (${booking.check_in})`,
             html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
 <h2>Tempahan anda telah disahkan</h2>
-<p>Terima kasih kerana menempah Tuah Suci Homestay. Pembayaran anda telah diterima.</p>
-<table style="border-collapse:collapse">${rows}</table>
-<p>Sebarang pertanyaan, hubungi kami di WhatsApp: <a href="https://wa.me/60175240056">+60 17-524 0056</a>.</p>
+<p>Terima kasih kerana menempah Tuah Suci Homestay. Deposit anda telah diterima dan tarikh anda telah dikhaskan.</p>
+${detailsTable(rows)}
+${balanceHtml}
+${CONTACT}
 </div>`,
         }),
     ]);
+}
+
+/** Tells the owner the balance is paid, so the keys can be handed over. */
+export async function notifyBalancePaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
+    await sendTelegram(
+        [
+            `💰 BAKI DIBAYAR - ${booking.guest_name} boleh ambil kunci`,
+            '',
+            ...bookingLines(booking),
+            '',
+            calendarUpdated ? '📅 Kalendar telah dikemas kini.' : '⚠️ Kalendar tidak dikemas kini.',
+        ].join('\n')
+    );
+}
+
+/** Check-in morning: emails the guest the link to pay the balance. Returns false if not sent. */
+export async function sendBalanceReminder(booking: Booking): Promise<boolean> {
+    const balance = balanceDue(booking);
+    return sendEmail({
+        to: booking.guest_email,
+        subject: `Hari ini daftar masuk - bayar baki ${money(balance)} (Tuah Suci Homestay)`,
+        html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
+<h2>Selamat datang ke Tuah Suci Homestay</h2>
+<p>Hari ini tarikh daftar masuk anda. Sila bayar baki <strong>${money(balance)}</strong> secara dalam talian sebelum mengambil kunci.</p>
+${payButton(booking, `Bayar baki ${money(balance)}`)}
+${detailsTable([
+    ['Nama', booking.guest_name],
+    ['Daftar masuk', booking.check_in],
+    ['Daftar keluar', booking.check_out],
+    ['Baki', money(balance)],
+])}
+${CONTACT}
+</div>`,
+    });
+}
+
+/** Check-in morning: tells the owner who arrives today and whether each has paid. */
+export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
+    const lines = bookings.map((b) =>
+        b.balance_status === 'paid'
+            ? `✅ ${b.guest_name} (${b.guest_count} org, ${b.total_nights} malam) - LUNAS`
+            : `⏳ ${b.guest_name} (${b.guest_count} org, ${b.total_nights} malam) - baki ${money(balanceDue(b))} belum dibayar - ${b.guest_phone}`
+    );
+    await sendTelegram(
+        [
+            `🔑 Daftar masuk hari ini (${date}): ${bookings.length}`,
+            '',
+            ...lines,
+            '',
+            'Serahkan kunci selepas baki dibayar. Anda akan menerima mesej apabila baki dibayar.',
+        ].join('\n')
+    );
 }
 
 /** A payment arrived after the hold lapsed and the dates were taken by someone else. */
