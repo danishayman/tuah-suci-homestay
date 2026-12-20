@@ -126,10 +126,7 @@ export default function Footer() {
                         <Link key={href} href={href} className="py-2 hover:text-white hover:underline">{label}</Link>
                     ))}
                 </nav>
-                © {currentYear} Tuah Suci Homestay. Hak cipta terpelihara. · Dibina oleh{" "}
-                <Link href="https://danishaiman.com" target="_blank" rel="noopener noreferrer" className="text-on-dark-muted underline underline-offset-4 transition-colors hover:text-white">
-                    danishayman
-                </Link>
+                © {currentYear} Tuah Suci Homestay. Hak cipta terpelihara.
             </div>
         </footer>
     );
