@@ -88,8 +88,8 @@ const attractions: Attraction[] = [
 export default function NearbyAttractions() {
     return (
         <section id="sekitar" aria-labelledby="sekitar-heading" className="scroll-mt-20 border-t border-line py-9">
-            <h2 id="sekitar-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Dekat dengan</h2>
-            <p className="mt-1 text-sm font-semibold text-ink-muted">Masa memandu dari rumah.</p>
+            <h2 id="sekitar-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Tempat berdekatan</h2>
+            <p className="mt-1 text-sm font-semibold text-ink-muted">Anggaran masa memandu dari homestay.</p>
 
             <ul className="mt-4 divide-y divide-line">
                 {attractions.map((place) => (

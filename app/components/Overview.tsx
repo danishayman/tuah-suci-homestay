@@ -1,10 +1,11 @@
+import { MAX_GUESTS } from "@/app/lib/pricing";
 import { BathIcon, BedIcon, GrillIcon, PeopleIcon, PoolIcon } from "./icons";
 
 const FACTS = [
-    { Icon: PeopleIcon, label: "Max 12 orang" },
+    { Icon: PeopleIcon, label: `Sehingga ${MAX_GUESTS} tetamu` },
     { Icon: BedIcon, label: "3 bilik tidur" },
     { Icon: BathIcon, label: "2 bilik air" },
-    { Icon: PoolIcon, label: "Kolam private" },
+    { Icon: PoolIcon, label: "Private pool" },
     { Icon: GrillIcon, label: "BBQ" },
 ];
 
@@ -12,7 +13,7 @@ export default function Overview() {
     return (
         <section aria-labelledby="page-title" className="pt-5 lg:pt-8">
             <h1 id="page-title" className="font-playfair text-[28px] font-extrabold leading-[1.12] text-ink text-balance sm:text-4xl">
-                Rumah kolam private, tengah sawah padi Kedah
+                Homestay dengan private pool di tepi sawah Kedah
             </h1>
             <p className="mt-2 text-sm font-semibold text-ink-muted sm:text-base">
                 Tuah Suci Homestay · Pokok Sena, Kedah · 25 min ke bandar Alor Setar
@@ -34,9 +35,9 @@ export default function Overview() {
 export function About() {
     return (
         <p className="max-w-[62ch] text-[15.5px] leading-relaxed text-ink-muted">
-            Satu rumah penuh untuk family atau geng anda. Ada kolam renang private, dapur lengkap, ruang BBQ, dan
-            view sawah padi keliling rumah. Semua bilik ada aircond. Sesuai untuk balik kampung, cuti dengan
-            kawan-kawan, majlis kecil, atau stay dekat Alor Setar.
+            Bawa keluarga atau kawan-kawan bercuti di Pokok Sena. Satu rumah dan kolam renang khas untuk anda.
+            Petang boleh santai sambil tengok sawah, malam pula boleh buat BBQ. Dapur lengkap untuk masak
+            sendiri dan semua bilik tidur ada aircond.
         </p>
     );
 }

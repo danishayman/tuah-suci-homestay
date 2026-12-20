@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/app/lib/site";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Montserrat, Playfair_Display } from "next/font/google";
@@ -28,20 +29,20 @@ export const metadata: Metadata = {
   authors: [{ name: "Tuah Suci Homestay" }],
   creator: "Tuah Suci Homestay",
   publisher: "Tuah Suci Homestay",
-  metadataBase: new URL("https://tuahsuci.vercel.app"),
+  metadataBase: new URL(SITE_URL),
   alternates: {
-    canonical: "https://tuahsuci.vercel.app"
+    canonical: SITE_URL
   },
   openGraph: {
     type: "website",
     locale: "ms_MY",
-    url: "https://tuahsuci.vercel.app",
+    url: SITE_URL,
     title: "Tuah Suci Homestay Kedah - Homestay Terbaik di Pokok Sena",
     description: "Homestay mewah dengan 3 bilik tidur, kolam renang dan pemandangan indah di Kedah. Lokasi strategik di Pokok Sena dengan kemudahan moden.",
     siteName: "Tuah Suci Homestay",
     images: [
       {
-        url: "/hero-image.webp",
+        url: "/hero-image.jpg",
         width: 1200,
         height: 630,
         alt: "Tuah Suci Homestay - Homestay mewah dengan kolam renang di Kedah"
@@ -52,7 +53,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Tuah Suci Homestay Kedah - Homestay Terbaik di Pokok Sena",
     description: "Homestay mewah dengan 3 bilik tidur, kolam renang dan pemandangan indah di Kedah",
-    images: ["/hero-image.webp"]
+    images: ["/hero-image.jpg"]
   },
   robots: {
     index: true,

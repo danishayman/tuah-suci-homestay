@@ -31,33 +31,33 @@ type View =
 
 const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: string; tone: string }> = {
     confirmed: {
-        title: 'Booking Confirm!',
-        message: 'Terima kasih! Deposit dah masuk dan tarikh dah lock untuk you.',
+        title: 'Tempahan Disahkan',
+        message: 'Terima kasih! Kami telah menerima deposit anda.',
         tone: 'bg-success',
     },
     balanceDue: {
-        title: 'Hari Ni Check-in!',
-        message: 'Bayar baki dulu sebelum ambil kunci ya.',
+        title: 'Bayaran Baki',
+        message: 'Sila jelaskan baki bayaran sebelum mengambil kunci.',
         tone: 'bg-warning',
     },
     balanceProcessing: {
-        title: 'Tengah Proses Bayaran Baki',
-        message: 'Kami tengah sahkan bayaran baki. Tunggu sekejap ya.',
+        title: 'Bayaran Baki Sedang Diproses',
+        message: 'Kami sedang mengesahkan bayaran baki anda. Sila tunggu sebentar.',
         tone: 'bg-warning',
     },
     balanceLate: {
         title: 'Baki Belum Dibayar',
-        message: 'Masa untuk bayar baki online dah tamat. WhatsApp kami ya.',
+        message: 'Tempoh bayaran baki secara online telah tamat. Sila hubungi kami melalui WhatsApp.',
         tone: 'bg-danger',
     },
     fullyPaid: {
-        title: 'Dah Bayar Penuh!',
-        message: 'Terima kasih! Tunjuk page ni masa ambil kunci.',
+        title: 'Bayaran Penuh Diterima',
+        message: 'Terima kasih! Sila tunjukkan halaman ini semasa mengambil kunci.',
         tone: 'bg-success',
     },
     processing: {
-        title: 'Tengah Proses Bayaran',
-        message: 'Kami tengah sahkan bayaran. Tunggu sekejap ya.',
+        title: 'Bayaran Sedang Diproses',
+        message: 'Kami sedang mengesahkan bayaran anda. Sila tunggu sebentar.',
         tone: 'bg-warning',
     },
     unpaid: {
@@ -66,8 +66,8 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-warning',
     },
     expired: {
-        title: 'Booking Dah Tamat Tempoh',
-        message: 'Bayaran tak masuk dalam masa yang diberi. Buat booking baru ya.',
+        title: 'Tempahan Tamat Tempoh',
+        message: 'Kami tidak menerima bayaran dalam tempoh yang ditetapkan. Sila buat tempahan baharu.',
         tone: 'bg-danger',
     },
     refund: {
@@ -76,13 +76,13 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-danger',
     },
     notfound: {
-        title: 'Booking Tak Jumpa',
-        message: 'Kami tak jumpa booking ni. Cek link semula, atau WhatsApp kami.',
+        title: 'Tempahan Tidak Ditemui',
+        message: 'Sila semak pautan tempahan atau hubungi kami melalui WhatsApp.',
         tone: 'bg-danger',
     },
     error: {
-        title: 'Tak Dapat Cek Status',
-        message: 'Server kami tak dapat dihubungi sekarang, tapi bayaran tak terjejas. Cek internet dan cuba lagi.',
+        title: 'Status Tidak Dapat Disemak',
+        message: 'Semak sambungan internet dan cuba lagi. Jika anda sudah membayar, jangan buat bayaran kedua.',
         tone: 'bg-warning',
     },
 };
@@ -198,9 +198,9 @@ function BookingStatusContent() {
                 window.location.href = data.paymentUrl;
                 return;
             }
-            setBalanceError(data.error || 'Payment tak dapat start. Cuba lagi ya.');
+            setBalanceError(data.error || 'Bayaran tidak dapat dimulakan. Sila cuba lagi.');
         } catch {
-            setBalanceError('Internet terputus. Cek line dan cuba lagi.');
+            setBalanceError('Semak sambungan internet dan cuba lagi.');
         }
         setStartingBalance(false);
     };
@@ -209,8 +209,8 @@ function BookingStatusContent() {
     const isConfirmed = view === 'confirmed' || view === 'balanceDue' || view === 'balanceProcessing' || view === 'balanceLate' || view === 'fullyPaid';
     const balance = booking ? balanceDue(booking) : 0;
     const whatsappText = booking
-        ? `Hi Tuah Suci Homestay, ni booking saya.\n\nNama: ${booking.guest_name}\nCheck-in: ${booking.check_in}\nCheck-out: ${booking.check_out}\nBooking ID: ${booking.id}`
-        : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan booking saya.';
+        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nCheck-in: ${booking.check_in}\nCheck-out: ${booking.check_out}\nBooking ID: ${booking.id}`
+        : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.';
 
     return (
         <div className="min-h-screen bg-cream flex items-center justify-center p-4">
@@ -254,7 +254,7 @@ function BookingStatusContent() {
                         ))}
                         {[
                             ['Total', formatRM(booking.total_amount)],
-                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (dah bayar)' : ''}`],
+                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (telah dibayar)' : ''}`],
                         ].map(([label, value]) => (
                             <div key={label} className="flex justify-between items-center gap-4 py-2 border-b border-line">
                                 <dt className="text-sm text-ink-muted font-montserrat shrink-0">{label}</dt>
@@ -266,7 +266,7 @@ function BookingStatusContent() {
                                 <dt className="text-sm text-ink-muted font-montserrat">
                                     Baki
                                     {booking.balance_status !== 'paid' && (
-                                        <span className="block text-xs">Bayar online masa check-in ({booking.check_in})</span>
+                                        <span className="block text-xs">Bayar online semasa check-in ({booking.check_in})</span>
                                     )}
                                 </dt>
                                 <dd className="text-lg font-bold text-ink font-playfair text-right">
@@ -336,7 +336,7 @@ function BookingStatusContent() {
 
                     {view === 'confirmed' && balance > 0 && (
                         <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
-                            Butang bayar baki akan keluar kat page ni pada <strong>{booking?.check_in}</strong>. Kami pun akan email link pada pagi tu.
+                            Anda boleh membayar baki di sini pada <strong>{booking?.check_in}</strong>. Kami juga akan menghantar pautan bayaran melalui email pada pagi hari check-in.
                         </p>
                     )}
 
@@ -355,7 +355,7 @@ function BookingStatusContent() {
                             href="/booking"
                             className="block w-full py-3 rounded-lg bg-gold hover:bg-gold-hover text-ink font-montserrat font-bold text-center transition-all duration-200"
                         >
-                            Buat Booking Baru
+                            Buat Tempahan Baharu
                         </Link>
                     )}
 
@@ -374,7 +374,7 @@ function BookingStatusContent() {
                         href="/"
                         className="block w-full py-3 rounded-lg border-[1.5px] border-brand bg-white text-brand hover:bg-brand hover:text-white font-bold text-center transition-colors duration-200"
                     >
-                        Balik ke Homepage
+                        Kembali ke Laman Utama
                     </Link>
                 </div>
             </div>

@@ -1,0 +1,3 @@
+Built-in imagegen with public/hero-img-mobile.jpg as the reference
+
+Square logo on pure white. Distill the reference house into a bold minimal flat teal #24586A emblem with two overlapping gables (smaller left), white porch columns in negative space, and a warm gold #DDA853 sun rising behind the roof. Below, set “Tuah Suci” in large bold Playfair Display style teal serif, then “HOMESTAY” in spaced uppercase teal sans serif. Center the group, 85% canvas width. Crisp and legible at 160px. No other text, wires, textures, gradients, shadows or mockup.

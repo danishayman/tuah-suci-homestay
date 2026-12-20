@@ -1,16 +1,15 @@
-import { CardIcon, ClockIcon, DoorOutIcon, LockIcon, PeopleIcon, TagIcon } from "./icons";
+import { CardIcon, ClockIcon, DoorOutIcon, LockIcon, TagIcon } from "./icons";
 
 const ROWS = [
     { Icon: ClockIcon, term: "Check-in", detail: "3.00 petang" },
     { Icon: DoorOutIcon, term: "Check-out", detail: "12.00 tengah hari" },
-    { Icon: PeopleIcon, term: "Tetamu", detail: "Maksimum 12 orang" },
     { Icon: TagIcon, term: "Harga", detail: "RM350 semalam, untuk satu rumah" },
     {
         Icon: LockIcon,
         term: "Deposit",
-        detail: "RM50 untuk 1 hingga 3 malam, tambah RM50 setiap malam lepas tu. Deposit tak boleh refund, dan ditolak dari jumlah bayaran.",
+        detail: "RM50 untuk 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Deposit ditolak daripada jumlah bayaran dan tidak akan dikembalikan jika tempahan dibatalkan.",
     },
-    { Icon: CardIcon, term: "Baki", detail: "Bayar online dari hari check-in sampai hari check-out." },
+    { Icon: CardIcon, term: "Baki", detail: "Sila bayar baki secara online pada hari check-in sebelum mengambil kunci." },
 ];
 
 export default function StayInfo() {

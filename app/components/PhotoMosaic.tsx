@@ -67,7 +67,7 @@ export default function PhotoMosaic() {
                     className="absolute bottom-[calc(92px+1rem)] right-3 flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-bold text-ink shadow-[0_4px_14px_-6px_rgba(0,0,0,0.45)] transition-colors hover:bg-wall sm:bottom-[calc(150px+1rem)] md:bottom-4 md:right-4 md:text-sm"
                 >
                     <GridIcon className="h-4 w-4" />
-                    Tengok semua gambar ({PHOTOS.length})
+                    Lihat semua gambar ({PHOTOS.length})
                 </button>
             </div>
             <div className="porch-tiles mt-1 sm:mt-2" aria-hidden="true" />

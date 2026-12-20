@@ -1,3 +1,5 @@
+import { BUSINESS } from "@/app/lib/business";
+import { policyLinks } from "@/app/lib/policyLinks";
 import Link from "next/link";
 import { PHONE_DISPLAY, PHONE_TEL, WHATSAPP_URL } from "@/app/lib/content";
 import { ArrowRightIcon, WhatsAppIcon } from "./icons";
@@ -25,7 +27,7 @@ const LINKS = [
     { href: "#kemudahan", label: "Kemudahan" },
     { href: "#info", label: "Info penting" },
     { href: "#lokasi", label: "Lokasi" },
-    { href: "#sekitar", label: "Dekat dengan" },
+    { href: "#sekitar", label: "Tempat berdekatan" },
     { href: "#soalan", label: "Soalan lazim" },
 ];
 
@@ -36,10 +38,10 @@ export function ClosingCall() {
             <div className="mx-auto flex max-w-6xl flex-col items-start gap-5 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 id="closing-heading" className="font-playfair text-[28px] font-extrabold leading-tight text-ink sm:text-4xl">
-                        Jom cuti di Tuah Suci
+                        Jom bercuti di Tuah Suci
                     </h2>
                     <p className="mt-2 max-w-[48ch] text-[15px] text-ink-muted">
-                        Pilih tarikh, isi nama, bayar deposit RM50. Siap. Tarikh anda terus dikunci.
+                        Dah ada tarikh pilihan? Sahkan tempahan dengan deposit serendah RM50.
                     </p>
                 </div>
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
@@ -57,7 +59,7 @@ export function ClosingCall() {
                         className="flex items-center justify-center gap-2 rounded-xl border-[1.5px] border-brand bg-white px-6 py-4 text-[15px] font-bold text-brand transition-colors hover:bg-brand hover:text-white"
                     >
                         <WhatsAppIcon className="h-5 w-5" />
-                        Tanya dulu
+                        Tanya di WhatsApp
                     </a>
                 </div>
             </div>
@@ -75,7 +77,7 @@ export default function Footer() {
                 <div>
                     <p className="font-playfair text-2xl font-extrabold text-white">Tuah Suci Homestay</p>
                     <p className="mt-3 max-w-[40ch] text-sm leading-relaxed text-on-dark-muted">
-                        Rumah kolam private di tengah sawah padi, Pokok Sena, Kedah. Satu rumah untuk satu group.
+                        Homestay dengan private pool di Pokok Sena, Kedah. Sesuai untuk percutian keluarga.
                     </p>
                     <div className="mt-4 flex gap-1">
                         {SOCIALS.map((social) => (
@@ -94,7 +96,7 @@ export default function Footer() {
                 </div>
 
                 <nav aria-label="Pautan pantas">
-                    <h2 className="text-sm font-bold text-white">Dalam halaman ni</h2>
+                    <h2 className="text-sm font-bold text-white">Pautan pantas</h2>
                     <ul className="mt-3 grid grid-cols-2 gap-x-4 md:grid-cols-1">
                         {LINKS.map((link) => (
                             <li key={link.href}>
@@ -114,11 +116,16 @@ export default function Footer() {
                         <a href={PHONE_TEL} className="inline-block py-1 text-on-dark-muted transition-colors hover:text-white">{PHONE_DISPLAY}</a>
                     </p>
                     <p className="text-sm">
-                        <a href="mailto:mohdnazet1@gmail.com" className="inline-block break-all py-1 text-on-dark-muted transition-colors hover:text-white">mohdnazet1@gmail.com</a>
+                        <a href={`mailto:${BUSINESS.supportEmail}`} className="inline-block break-all py-1 text-on-dark-muted transition-colors hover:text-white">{BUSINESS.supportEmail}</a>
                     </p>
                 </div>
             </div>
             <div className="border-t border-white/10 px-4 pb-28 pt-5 text-center text-xs text-on-dark-muted lg:pb-5">
+                <nav aria-label="Dasar tempahan" className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
+                    {policyLinks.map(({ href, label }) => (
+                        <Link key={href} href={href} className="py-2 hover:text-white hover:underline">{label}</Link>
+                    ))}
+                </nav>
                 © {currentYear} Tuah Suci Homestay. Hak cipta terpelihara. · Created by{" "}
                 <Link href="https://danishaiman.com" target="_blank" rel="noopener noreferrer" className="text-on-dark-muted underline underline-offset-4 transition-colors hover:text-white">
                     danishayman

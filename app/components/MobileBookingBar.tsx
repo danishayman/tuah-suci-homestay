@@ -22,7 +22,7 @@ export default function MobileBookingBar() {
     return (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-10px_30px_-20px_rgba(34,41,46,0.5)] lg:hidden">
             <div className="mx-auto flex max-w-xl items-center gap-2.5">
-                <div className="min-w-0 flex-1 leading-tight" aria-live="polite">
+                <div className="grow leading-tight" aria-live="polite">
                     {selection ? (
                         <>
                             <p className="whitespace-nowrap text-sm font-extrabold text-ink">
@@ -37,7 +37,7 @@ export default function MobileBookingBar() {
                             <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">
                                 <span className="font-playfair text-lg font-extrabold text-ink">{formatRM(PRICE_PER_NIGHT_CENTS)}</span> / malam
                             </p>
-                            <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">Deposit RM50 je</p>
+                            <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">Deposit dari RM50</p>
                         </>
                     )}
                 </div>
@@ -54,7 +54,7 @@ export default function MobileBookingBar() {
                 )}
                 <Link
                     href={bookingHref(selection)}
-                    className="flex h-12 shrink-0 items-center whitespace-nowrap rounded-xl bg-gold px-4 text-[15px] font-extrabold text-ink transition-colors hover:bg-gold-hover"
+                    className="flex min-h-12 items-center justify-center rounded-xl bg-gold px-2 text-center text-sm leading-tight font-extrabold text-ink transition-colors hover:bg-gold-hover min-[400px]:px-4 min-[400px]:text-[15px]"
                 >
                     Tempah Sekarang
                 </Link>

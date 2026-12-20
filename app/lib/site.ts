@@ -1,4 +1,7 @@
 // Public URLs of this site.
+export const SITE_URL = 'https://tuahsucihomestay.com';
+
+// Keep local and preview payment flows separate from the canonical site.
 export const BASE_URL = (process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 
 /** The guest's own page for a booking: payment status, and the balance button on check-in day. */

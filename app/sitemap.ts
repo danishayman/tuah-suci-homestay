@@ -1,9 +1,10 @@
+import { SITE_URL as baseUrl } from "./lib/site"
+import { policyLinks } from "./lib/policyLinks"
 import { MetadataRoute } from 'next'
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://tuahsuci.vercel.app'
-  
   return [
+    ...policyLinks.map(({ href }) => ({ url: `${baseUrl}${href}` })),
     {
       url: baseUrl,
       lastModified: new Date(),

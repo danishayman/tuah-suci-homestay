@@ -47,7 +47,7 @@ Add these to `.env.local` and to the Vercel project settings.
 
 | Variable | Where to get it |
 |---|---|
-| `NEXT_PUBLIC_BASE_URL` | Your site URL, e.g. `https://example.com` (no trailing slash). Must be `https://` in production or CHIP will not be given a callback. |
+| `NEXT_PUBLIC_BASE_URL` | Use `https://tuahsucihomestay.com` in production and `http://localhost:3000` locally. This controls payment callbacks, redirects and document links. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API (already set) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API keys > `service_role` / secret key. **Server only, never prefix with `NEXT_PUBLIC_`.** |
 | `CHIP_SECRET_KEY` | CHIP merchant portal > Developers > API keys. Use the test key first. |
@@ -56,13 +56,32 @@ Add these to `.env.local` and to the Vercel project settings.
 | `TELEGRAM_BOT_TOKEN` | Message `@BotFather` on Telegram, send `/newbot` |
 | `TELEGRAM_CHAT_ID` | Send your new bot any message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id` |
 | `RESEND_API_KEY` | resend.com > API Keys |
-| `EMAIL_FROM` | e.g. `Tuah Suci Homestay <tempahan@yourdomain.com>`. The domain must be verified in Resend. |
-| `OWNER_EMAIL` | Optional. Gets a bcc of every guest confirmation and receipt email. |
+| `EMAIL_FROM` | `Tuah Suci Homestay <booking@tuahsucihomestay.com>` after verifying the domain in Resend. |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | `support@tuahsucihomestay.com` after testing delivery. Public contact and Reply-To for guest email. Defaults to the current website Gmail address. |
+| `OWNER_EMAIL` | `admin@tuahsucihomestay.com` after testing delivery. Optional private BCC on guest confirmations and receipts. Keep this server-side. |
 | `CRON_SECRET` | Any long random string (e.g. from a password generator). Vercel sends it to the check-in reminder job; without it the job refuses to run. Set it in Vercel only. |
 
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` is not used and can be removed.
 
 Telegram and email are each skipped if their variables are missing; the booking is still confirmed.
+
+## Domain email and CHIP brand
+
+1. **Incoming mail.** Add `tuahsucihomestay.com` on the free [ImprovMX](https://improvmx.com/) plan and verify the owner's Gmail address. Forward only `support`, `booking` and `admin` to that account. Disable any default catch-all. The admin alias receives private booking copies, so keep inbox access limited to the owner.
+2. **DNS.** In [Vercel Domains](https://vercel.com/docs/domains/managing-dns-records), open the domain's DNS Records. Use the [ImprovMX MX records](https://improvmx.com/guides/mx-records/) at the domain root (blank Name in Vercel). Set priority 10 for `mx1.improvmx.com` and 20 for `mx2.improvmx.com`. Check for existing root MX records before changing mail routing. ImprovMX also verifies a root TXT record of `v=spf1 include:spf.improvmx.com ~all`. If another sender already uses SPF at the root, merge the authorization into one SPF record. Keep website records, DMARC, Resend DKIM and the `send` subdomain intact. Leave receiving in Resend off for this domain. Verify forwarding in ImprovMX and sending in [Resend](https://resend.com/domains).
+3. **Personal replies.** Create a dedicated Resend sending-only API key restricted to this domain. In [Gmail settings](https://mail.google.com/mail/u/0/#settings/accounts), check that the owner account is selected. Under Send mail as, add `Tuah Suci Homestay <support@tuahsucihomestay.com>` as an alias. Use `smtp.resend.com`, port 587, TLS, username `resend` and enter the new key directly as the SMTP password. Complete verification in Gmail. Repeat for booking and admin only if sending manually from those addresses. Select reply from the same address and check From before sending. Keep the website API key separate. [Resend's setup guide](https://resend.com/guides/email/custom-domain-email-without-mailbox)
+4. **Test before switching.** Send from another inbox to each alias and reply as support. Confirm the sender and reply destination in the other inbox. After delivery works, apply the four URL and email values above in Vercel Production and redeploy. Use test payments and a controlled guest inbox to check confirmations, owner copies, guest replies and receipt links. Manual replies and automated sends share the Resend quota.
+5. **CHIP.** Review the business terms and privacy notice before launch. After deployment, open each URL from a signed-out browser before saving in CHIP.
+
+| CHIP brand field | Value |
+|---|---|
+| Brand name | TUAH SUCI ENTERPRISE |
+| Website | https://tuahsucihomestay.com |
+| Refund Policy | https://tuahsucihomestay.com/refund-policy |
+| Privacy Policy | https://tuahsucihomestay.com/privacy-policy |
+| Shipping Policy | https://tuahsucihomestay.com/shipping-policy |
+| Customer Service Phone | +60 17-524 0056 |
+| Customer Service Email | support@tuahsucihomestay.com |
 
 ## One-time steps
 

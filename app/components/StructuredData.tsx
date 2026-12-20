@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/app/lib/site";
+import { BUSINESS } from "@/app/lib/business";
 interface StructuredDataProps {
   type?: 'homepage' | 'contact' | 'gallery';
 }
@@ -9,9 +11,9 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
     "@type": ["LodgingBusiness", "TouristAccommodation"],
     "name": "Tuah Suci Homestay",
     "description": "Homestay mewah di Kedah dengan 3 bilik tidur, kolam renang, dan pemandangan indah. Lokasi strategik di Pokok Sena dengan kemudahan moden.",
-    "url": "https://tuahsuci.vercel.app",
+    "url": SITE_URL,
     "telephone": "+60175240056",
-    "email": "mohdnazet1@gmail.com",
+    "email": BUSINESS.supportEmail,
     "priceRange": "$$",
     "currenciesAccepted": "MYR",
     "paymentAccepted": ["Cash", "Bank Transfer"],
@@ -62,10 +64,10 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
     "checkinTime": "15:00",
     "checkoutTime": "12:00",
     "image": [
-      "https://tuahsuci.vercel.app/hero-image.jpg",
-      "https://tuahsuci.vercel.app/gallery/image1.jpg",
-      "https://tuahsuci.vercel.app/gallery/image2.jpg",
-      "https://tuahsuci.vercel.app/facilities/kolam.jpg"
+      `${SITE_URL}/hero-image.jpg`,
+      `${SITE_URL}/gallery/image1.jpg`,
+      `${SITE_URL}/gallery/image2.jpg`,
+      `${SITE_URL}/facilities/kolam.jpg`
     ],
     "sameAs": [
       "https://www.facebook.com/share/1Jd9jnZjX6/",
@@ -88,8 +90,8 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
     "@context": "https://schema.org",
     "@type": "Organization",
     "name": "Tuah Suci Homestay",
-    "url": "https://tuahsuci.vercel.app",
-    "logo": "https://tuahsuci.vercel.app/icon1.png",
+    "url": SITE_URL,
+    "logo": `${SITE_URL}/logo.png`,
     "contactPoint": {
       "@type": "ContactPoint",
       "telephone": "+60175240056",
@@ -108,7 +110,7 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "Tuah Suci Homestay",
-    "url": "https://tuahsuci.vercel.app",
+    "url": SITE_URL,
     "description": "Homestay mewah di Kedah dengan kolam renang dan pemandangan indah",
     "publisher": {
       "@type": "Organization",
@@ -118,7 +120,7 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
       "@type": "SearchAction",
       "target": {
         "@type": "EntryPoint",
-        "urlTemplate": "https://tuahsuci.vercel.app/?q={search_term_string}"
+        "urlTemplate": `${SITE_URL}/?q={search_term_string}`
       },
       "query-input": "required name=search_term_string"
     }
@@ -133,13 +135,13 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
         "@type": "ListItem",
         "position": 1,
         "name": "Home",
-        "item": "https://tuahsuci.vercel.app"
+        "item": SITE_URL
       },
       {
         "@type": "ListItem",
         "position": 2,
         "name": "Homestay Kedah",
-        "item": "https://tuahsuci.vercel.app/#facilities"
+        "item": `${SITE_URL}/#facilities`
       }
     ]
   };

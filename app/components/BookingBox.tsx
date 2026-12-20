@@ -1,6 +1,7 @@
 "use client";
 
-import HoldNotice from '@/app/components/HoldNotice';
+import { loadBookedNights } from "@/app/lib/bookedNights";
+import HoldNotice from "./HoldNotice";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { depositFor, formatRM, PRICE_PER_NIGHT_CENTS, todayInMalaysia } from "@/app/lib/pricing";
@@ -11,37 +12,6 @@ import { ArrowRightIcon, WhatsAppIcon } from "./icons";
 import { WHATSAPP_URL } from "@/app/lib/content";
 
 const STRIP_NIGHTS = 14;
-
-type GoogleEvent = { start: { dateTime?: string; date?: string }; end: { dateTime?: string; date?: string } };
-type BookedRange = { checkIn: string; checkOut: string };
-
-async function fetchJson(url: string) {
-    const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) throw new Error(`${url} responded ${response.status}`);
-    return response.json();
-}
-
-const isoOf = (value: string) => value.slice(0, 10);
-
-/** Every night from `from` (inclusive) to `to` (exclusive) that someone already holds. */
-async function loadBookedNights(from: string, to: string): Promise<Set<string>> {
-    const [calendar, bookings] = await Promise.all([
-        fetchJson(`/api/calendar-events?timeMin=${from}T00:00:00%2B08:00&timeMax=${to}T00:00:00%2B08:00`),
-        fetchJson(`/api/check-availability?checkIn=${from}&checkOut=${to}`),
-    ]);
-    const ranges: BookedRange[] = [
-        ...(calendar.events ?? []).map((e: GoogleEvent) => ({
-            checkIn: isoOf(e.start.date ?? e.start.dateTime ?? ""),
-            checkOut: isoOf(e.end.date ?? e.end.dateTime ?? ""),
-        })),
-        ...(bookings.conflictingBookings ?? []),
-    ];
-    const booked = new Set<string>();
-    for (let night = from; night < to; night = addDaysIso(night, 1)) {
-        if (ranges.some((r) => r.checkIn && night >= r.checkIn && night < r.checkOut)) booked.add(night);
-    }
-    return booked;
-}
 
 const subscribeNever = () => () => {};
 
@@ -55,20 +25,20 @@ export default function BookingBox() {
     const [booked, setBooked] = useState<Set<string> | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    // Chosen nights, first and last inclusive. Check-out is the morning after `last`.
+    const [first, setFirst] = useState<string | null>(null);
+    const [last, setLast] = useState<string | null>(null);
+
     useEffect(() => {
         const refresh = () => setAttempt(n => n + 1);
         window.addEventListener('tuah:hold-ended', refresh);
         return () => window.removeEventListener('tuah:hold-ended', refresh);
     }, []);
 
-    // Chosen nights, first and last inclusive. Check-out is the morning after `last`.
-    const [first, setFirst] = useState<string | null>(null);
-    const [last, setLast] = useState<string | null>(null);
-
     useEffect(() => {
         if (!today) return;
         let cancelled = false;
-        loadBookedNights(today, addDaysIso(today, STRIP_NIGHTS))
+        loadBookedNights(today, addDaysIso(today, STRIP_NIGHTS + 1))
             .then((set) => { if (!cancelled) setBooked(set); })
             .catch(() => { if (!cancelled) setFailed(true); });
         return () => { cancelled = true; };
@@ -106,15 +76,15 @@ export default function BookingBox() {
             <p className="text-sm font-semibold text-ink-muted">
                 <span className="font-playfair text-[26px] font-extrabold text-ink">{formatRM(PRICE_PER_NIGHT_CENTS)}</span> / malam · satu rumah
             </p>
-            <h2 id="tempah-heading" className="mt-3 text-base font-extrabold text-ink">Check tarikh kosong</h2>
+            <h2 id="tempah-heading" className="mt-3 text-base font-extrabold text-ink">Semak tarikh kosong</h2>
             <p className="mt-0.5 min-h-4 text-xs font-semibold text-ink-muted">
-                {today && <>{shortDate(nights[0])} – {shortDate(nights[nights.length - 1])} · tap malam yang anda nak</>}
+                {today && <>{shortDate(nights[0])} – {shortDate(nights[nights.length - 1])} · pilih malam penginapan</>}
             </p>
 
             {failed ? (
                 <div role="alert" className="mt-3 rounded-xl bg-cream px-4 py-4 text-sm">
-                    <p className="font-semibold text-ink">Tak dapat load tarikh sekarang.</p>
-                    <p className="mt-1 text-ink-muted">Anda masih boleh tempah terus, atau cuba lagi.</p>
+                    <p className="font-semibold text-ink">Kalendar tak dapat dipaparkan sekarang.</p>
+                    <p className="mt-1 text-ink-muted">Cuba lagi atau buka kalendar penuh.</p>
                     <button
                         type="button"
                         onClick={() => {
@@ -147,14 +117,14 @@ export default function BookingBox() {
                                         !booked
                                             ? "cursor-wait border-transparent bg-wall text-ink-muted"
                                             : taken
-                                                ? "cursor-not-allowed border-transparent bg-[#E9EDEF] text-ink-faint"
+                                                ? "cursor-not-allowed border-booked/30 bg-booked-soft text-booked"
                                                 : chosen
                                                     ? "border-brand bg-brand text-white"
                                                     : "border-line bg-white text-ink hover:border-brand"
                                     }`}
                                 >
                                     <span className={`text-[10px] font-bold uppercase ${chosen ? "text-white/85" : taken || !booked ? "" : "text-ink-muted"}`}>{dayShort(night)}</span>
-                                    <span className={`text-base font-extrabold ${taken ? "line-through" : ""}`}>{dayNumber(night)}</span>
+                                    <span className={`text-base font-extrabold ${taken ? "line-through decoration-2" : ""}`}>{dayNumber(night)}</span>
                                 </button>
                             </li>
                         );
@@ -165,7 +135,7 @@ export default function BookingBox() {
             {!failed && (
                 <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-muted" aria-hidden="true">
                     <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border-[1.5px] border-field" />Kosong</span>
-                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-[#E9EDEF]" />Booked</span>
+                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" />Booked</span>
                     <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-brand" />Pilihan anda</span>
                 </div>
             )}
@@ -177,10 +147,10 @@ export default function BookingBox() {
                             <span>{shortDate(selection.checkIn)} – {shortDate(selection.checkOut)} · {count} malam</span>
                             <span className="font-extrabold text-ink">{formatRM(totalCents)}</span>
                         </div>
-                        <p className="mt-1 text-xs font-semibold text-ink-muted">Bayar deposit {formatRM(depositCents)} je hari ni untuk lock tarikh.</p>
+                        <p className="mt-1 text-xs font-semibold text-ink-muted">Sahkan tempahan dengan deposit {formatRM(depositCents)}.</p>
                     </>
                 ) : (
-                    <p className="text-sm font-semibold text-ink-muted">Pilih malam di atas, atau pilih tarikh lain dalam kalendar penuh.</p>
+                    <p className="text-sm font-semibold text-ink-muted">Nak tarikh lain? Buka kalendar penuh untuk pilih bulan dan tarikh.</p>
                 )}
             </div>
 
@@ -194,7 +164,7 @@ export default function BookingBox() {
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
                 <Link href="/booking" className="py-1 font-bold text-brand underline-offset-4 hover:underline">
-                    Tengok kalendar penuh
+                    Lihat kalendar penuh
                 </Link>
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 py-1 font-bold text-brand underline-offset-4 hover:underline">
                     <WhatsAppIcon className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { BUSINESS } from "@/app/lib/business";
 import Image from "next/image";
 import { PHONE_DISPLAY, PHONE_TEL } from "@/app/lib/content";
 import { MailIcon, MapPinIcon, PhoneIcon } from "./icons";
@@ -42,7 +43,7 @@ export default function Location() {
                         </li>
                         <li className="flex items-center gap-3">
                             <MailIcon className="h-5 w-5 shrink-0 text-brand" />
-                            <a href="mailto:mohdnazet1@gmail.com" className="break-all py-1.5 font-semibold text-brand underline-offset-4 hover:underline">mohdnazet1@gmail.com</a>
+                            <a href={`mailto:${BUSINESS.supportEmail}`} className="break-all py-1.5 font-semibold text-brand underline-offset-4 hover:underline">{BUSINESS.supportEmail}</a>
                         </li>
                     </ul>
 

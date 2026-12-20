@@ -56,32 +56,32 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
 export default function Faq() {
     const faqItems = [
         {
-            question: "Macam mana nak tempah?",
-            answer: "Tekan Tempah Sekarang, pilih tarikh, isi nama dan nombor telefon, lepas tu bayar deposit online. Siap, tarikh anda terus dikunci dan kami hantar pengesahan. Kalau tersangkut, WhatsApp je kami di +6017-524 0056.",
+            question: "Bagaimana cara membuat tempahan?",
+            answer: "Pilih Tempah Sekarang, tetapkan tarikh check-in dan check-out, kemudian lengkapkan maklumat tetamu. Tempahan disahkan selepas kami menerima bayaran deposit. Jika anda perlukan bantuan, hubungi kami melalui WhatsApp di +60 17-524 0056.",
         },
         {
-            question: "Kena bayar penuh masa tempah ke?",
-            answer: "Tak payah. Bayar deposit je dulu: RM50 untuk 1 hingga 3 malam, tambah RM50 setiap malam lepas tu. Deposit tu ditolak dari jumlah, dan baki bayar online masa check-in sebelum ambil kunci.",
+            question: "Adakah saya perlu membayar jumlah penuh semasa menempah?",
+            answer: "Tidak. Deposit ialah RM50 untuk penginapan 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Kami akan menolak deposit daripada jumlah bayaran. Sila bayar baki secara online pada hari check-in sebelum mengambil kunci.",
         },
         {
-            question: "Kalau cancel, deposit dapat balik tak?",
-            answer: "Deposit tak boleh refund. Kalau ada hal nak tukar tarikh, WhatsApp kami dulu dan kami cuba bantu.",
+            question: "Adakah deposit dikembalikan jika saya membatalkan tempahan?",
+            answer: "Deposit tidak akan dikembalikan jika tempahan dibatalkan. Untuk menukar tarikh, hubungi kami melalui WhatsApp supaya kami boleh menyemak tarikh yang tersedia.",
         },
         {
-            question: "Rumah ni sesuai untuk family dengan budak-budak?",
-            answer: "Sesuai sangat. Satu rumah untuk group anda je, ada kawasan luas untuk budak-budak main, dan kolam renang untuk dewasa dan budak-budak. Pastikan budak-budak sentiasa diawasi bila dekat kolam ya.",
+            question: "Adakah homestay ini sesuai untuk keluarga dengan anak kecil?",
+            answer: "Ya. Terdapat ruang untuk anak-anak bermain dan kolam renang untuk kanak-kanak serta orang dewasa. Ibu bapa atau penjaga perlu sentiasa mengawasi anak-anak di kawasan kolam.",
         },
         {
-            question: "Kolam renang tu share dengan orang lain ke?",
-            answer: "Tak. Kolam tu private, untuk tetamu yang tempah rumah je.",
+            question: "Adakah kolam renang dikongsi dengan tetamu lain?",
+            answer: "Tidak. Sepanjang penginapan, seluruh rumah dan kolam renang dikhaskan untuk anda dan tetamu dalam tempahan anda.",
         },
         {
-            question: "Ada apa nak buat sekitar homestay?",
-            answer: "Lepak tepi sawah padi, berenang, BBQ malam-malam. Kalau nak keluar, Muzium Padi 15 minit, dan bandar Alor Setar (Menara Alor Setar, Pekan Rabu, Masjid Zahir) dalam 25 minit.",
+            question: "Apakah aktiviti dan tempat menarik yang berdekatan?",
+            answer: "Anda boleh berenang, mengadakan BBQ atau menikmati pemandangan sawah. Perjalanan dengan kereta ke Muzium Padi mengambil masa kira-kira 15 minit. Menara Alor Setar, Pekan Rabu dan Masjid Zahir pula sekitar 25 minit dari homestay.",
         },
         {
-            question: "Boleh buat majlis kecil di sini?",
-            answer: "Boleh untuk majlis kecil, asalkan jumlah orang yang bermalam tak lebih 12. WhatsApp kami dulu untuk bincang.",
+            question: "Bolehkah saya mengadakan majlis kecil di homestay?",
+            answer: "Ya. Sila hubungi kami melalui WhatsApp terlebih dahulu untuk membincangkan majlis anda.",
         },
     ];
 
@@ -93,7 +93,7 @@ export default function Faq() {
 
     return (
         <section id="soalan" aria-labelledby="soalan-heading" className="scroll-mt-20 border-t border-line py-9">
-            <h2 id="soalan-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Soalan lazim</h2>
+            <h2 id="soalan-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Soalan Lazim (FAQ)</h2>
             <div className="mt-3">
                 {faqItems.map((item, index) => (
                     <FaqItem

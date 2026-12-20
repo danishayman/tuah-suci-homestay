@@ -1,6 +1,7 @@
 // Prices and dates shared by the server and the booking pages. Safe to import in the browser.
 
 export const PRICE_PER_NIGHT_CENTS = 35000; // RM350
+export const MAX_GUESTS = 15;
 // The deposit is paid online when booking, non-refundable, and deducted from the total.
 // The balance is paid online from check-in day until check-out day.
 export const DEPOSIT_CENTS = 5000; // RM50 for stays of up to DEPOSIT_FLAT_NIGHTS nights

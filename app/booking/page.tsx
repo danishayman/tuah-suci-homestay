@@ -5,43 +5,27 @@ import { format, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfIn
 import { ms } from 'date-fns/locale';
 import { HOLD_MINUTES } from '@/app/lib/hold';
 import HoldNotice from '@/app/components/HoldNotice';
+import { loadBookedNights } from "@/app/lib/bookedNights";
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
-import { depositFor, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
+import { depositFor, MAX_GUESTS, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
 
 const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
-// Mirrors MAX_NIGHTS in app/lib/bookings.ts and the guest limit in the create-booking route,
+// Mirrors MAX_NIGHTS in app/lib/bookings.ts,
 // so guests hear about a limit while choosing dates rather than after they press Pay.
 const MAX_NIGHTS = 30;
-const MAX_GUESTS = 12;
 
-const TAKEN_MESSAGE = 'Alamak, tarikh ni dah ada orang book. Cuba pilih tarikh lain ya.';
+const TAKEN_MESSAGE = 'Tarikh ini sudah ditempah. Sila pilih tarikh lain.';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type CalendarEvent = {
-    start: Date;
-    end: Date;
-    summary: string;
-};
-
-interface GoogleCalendarEvent {
-    summary: string;
-    start: { dateTime?: string; date?: string; };
-    end: { dateTime?: string; date?: string; };
-}
-
-type BookedRange = {
-    checkIn: string;
-    checkOut: string;
-};
-
-type GuestField = 'name' | 'phone' | 'email' | 'ic';
+type GuestField = 'name' | 'phone' | 'email' | 'ic' | 'count';
 
 const FIELD_IDS: Record<GuestField, string> = {
     name: 'guest-name',
     phone: 'guest-phone',
     email: 'guest-email',
     ic: 'guest-ic',
+    count: 'guest-count',
 };
 
 // Steps for the booking wizard
@@ -57,19 +41,29 @@ async function fetchJson(url: string) {
     return response.json();
 }
 
+// Departure day is free for another arrival.
+function hasBookedDate(booked: Set<string>, start: Date, end: Date) {
+    const first = format(start, 'yyyy-MM-dd');
+    const last = format(end, 'yyyy-MM-dd');
+    return Array.from(booked).some(day => day >= first && day < last);
+}
+
 function validateGuest(values: Record<GuestField, string>): Partial<Record<GuestField, string>> {
     const errors: Partial<Record<GuestField, string>> = {};
     const phoneDigits = values.phone.replace(/\D/g, '');
 
-    if (!values.name.trim()) errors.name = 'Isi nama penuh dulu ya.';
+    if (!values.name.trim()) errors.name = 'This field is required.';
 
-    if (!values.phone.trim()) errors.phone = 'Isi nombor telefon dulu ya.';
-    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Nombor telefon ni tak cukup. Contoh: 012-3456789.';
+    if (!values.phone.trim()) errors.phone = 'This field is required.';
+    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Enter a valid phone number, e.g. 012-3456789.';
 
-    if (!values.email.trim()) errors.email = 'Isi email dulu ya.';
-    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Email ni macam tak lengkap. Contoh: nama@email.com.';
+    if (!values.email.trim()) errors.email = 'This field is required.';
+    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Enter a valid email address, e.g. nama@email.com.';
 
-    if (!values.ic.trim()) errors.ic = 'Isi nombor IC dulu ya.';
+    if (!values.ic.trim()) errors.ic = 'This field is required.';
+
+    if (!values.count) errors.count = 'This field is required.';
+    else if (!/^\d+$/.test(values.count) || Number(values.count) < 1 || Number(values.count) > MAX_GUESTS) errors.count = `Enter a whole number from 1 to ${MAX_GUESTS}.`;
 
     return errors;
 }
@@ -86,17 +80,35 @@ export default function BookingPage() {
 
     // Calendar state
     const [currentDate, setCurrentDate] = useState(new Date());
-    const [events, setEvents] = useState<CalendarEvent[]>([]);
+    const [booked, setBooked] = useState(new Set<string>());
+    const [editing, setEditing] = useState<'in' | 'out' | null>(null);
+    const fieldsRef = useRef<HTMLDivElement>(null);
+    const popupRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (!editing) return;
+        const dismiss = (event: Event) => {
+            if (!fieldsRef.current?.contains(event.target as Node)) setEditing(null);
+        };
+        document.addEventListener('pointerdown', dismiss);
+        document.addEventListener('focusin', dismiss);
+        popupRef.current?.focus({ preventScroll: true });
+        popupRef.current?.scrollIntoView({ block: 'nearest' });
+        return () => {
+            document.removeEventListener('pointerdown', dismiss);
+            document.removeEventListener('focusin', dismiss);
+        };
+    }, [editing]);
+    const initialDates = useRef<{checkIn: Date; checkOut: Date | null} | null>(null);
     const [calendarLoading, setCalendarLoading] = useState(true);
     const [calendarError, setCalendarError] = useState(false);
     const [calendarAttempt, setCalendarAttempt] = useState(0);
+
     useEffect(() => {
         const refresh = () => setCalendarAttempt(n => n + 1);
         window.addEventListener('tuah:hold-ended', refresh);
         return () => window.removeEventListener('tuah:hold-ended', refresh);
     }, []);
-
-    const [bookedRanges, setBookedRanges] = useState<BookedRange[]>([]);
 
     // Date selection
     const [selectedCheckIn, setSelectedCheckIn] = useState<Date | null>(null);
@@ -107,8 +119,8 @@ export default function BookingPage() {
     const [guestPhone, setGuestPhone] = useState('');
     const [guestEmail, setGuestEmail] = useState('');
     const [guestIc, setGuestIc] = useState('');
-    const [guestCount, setGuestCount] = useState(1);
-    const [touched, setTouched] = useState<Record<GuestField, boolean>>({ name: false, phone: false, email: false, ic: false });
+    const [guestCount, setGuestCount] = useState('1');
+    const [touched, setTouched] = useState<Record<GuestField, boolean>>({ name: false, phone: false, email: false, ic: false, count: false });
 
     // State
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -145,9 +157,8 @@ export default function BookingPage() {
         const checkIn = toLocalDate(params.get('checkIn'));
         const checkOut = toLocalDate(params.get('checkOut'));
         if (!checkIn || isBefore(checkIn, startOfDay(new Date()))) return;
-        setSelectedCheckIn(checkIn);
+        initialDates.current = { checkIn, checkOut };
         setCurrentDate(checkIn);
-        if (checkOut && isAfter(checkOut, checkIn)) setSelectedCheckOut(checkOut);
     }, []);
     /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -170,33 +181,36 @@ export default function BookingPage() {
         async function loadMonth() {
             setCalendarLoading(true);
             setCalendarError(false);
-            const [eventsResult, rangesResult] = await Promise.allSettled([
-                fetchJson(`/api/calendar-events?timeMin=${monthStart.toISOString()}&timeMax=${monthEnd.toISOString()}`),
-                // checkOut is exclusive, so ask through the day after the month ends.
-                fetchJson(`/api/check-availability?checkIn=${format(monthStart, 'yyyy-MM-dd')}&checkOut=${format(addDays(monthEnd, 1), 'yyyy-MM-dd')}`),
-            ]);
-            if (cancelled) return;
-
-            if (eventsResult.status === 'fulfilled') {
-                setEvents((eventsResult.value.events ?? [])
-                    .filter((event: GoogleCalendarEvent) => event.summary)
-                    .map((event: GoogleCalendarEvent) => ({
-                        start: new Date(event.start.dateTime || event.start.date || ''),
-                        end: new Date(event.end.dateTime || event.end.date || ''),
-                        summary: event.summary
-                    })));
-            } else {
-                console.error('Error fetching calendar events:', eventsResult.reason);
+            try {
+                // Include all possible stays crossing either boundary of the visible month.
+                const nights = await loadBookedNights(
+                    format(addDays(monthStart, -MAX_NIGHTS), 'yyyy-MM-dd'),
+                    format(addDays(monthEnd, MAX_NIGHTS + 1), 'yyyy-MM-dd')
+                );
+                if (cancelled) return;
+                setBooked(nights);
+                const pending = initialDates.current;
+                if (pending && isSameMonth(pending.checkIn, monthStart)) {
+                    initialDates.current = null;
+                    const { checkIn, checkOut } = pending;
+                    if (nights.has(format(checkIn, 'yyyy-MM-dd'))) {
+                        setError(TAKEN_MESSAGE);
+                    } else {
+                        setSelectedCheckIn(checkIn);
+                        if (checkOut && isAfter(checkOut, checkIn) && differenceInCalendarDays(checkOut, checkIn) <= MAX_NIGHTS) {
+                            if (hasBookedDate(nights, checkIn, checkOut)) setError(TAKEN_MESSAGE);
+                            else setSelectedCheckOut(checkOut);
+                        }
+                    }
+                }
+            } catch {
+                if (!cancelled) {
+                    setBooked(new Set());
+                    setCalendarError(true);
+                }
+            } finally {
+                if (!cancelled) setCalendarLoading(false);
             }
-
-            if (rangesResult.status === 'fulfilled') {
-                setBookedRanges(rangesResult.value.conflictingBookings ?? []);
-            } else {
-                console.error('Error fetching booked ranges:', rangesResult.reason);
-            }
-
-            setCalendarError(eventsResult.status === 'rejected' || rangesResult.status === 'rejected');
-            setCalendarLoading(false);
         }
 
         loadMonth();
@@ -210,10 +224,13 @@ export default function BookingPage() {
         async function checkAvailability() {
             setIsAvailable(null);
             setAvailabilityFailed(false);
-            if (!selectedCheckIn || !selectedCheckOut) return;
+            if (!selectedCheckIn || !selectedCheckOut) {
+                setCheckingAvailability(false);
+                return;
+            }
 
             if (differenceInCalendarDays(selectedCheckOut, selectedCheckIn) > MAX_NIGHTS) {
-                setError(`Paling lama boleh book ${MAX_NIGHTS} malam je. Pilih tarikh check-out yang lebih awal.`);
+                setError(`Tempoh maksimum ialah ${MAX_NIGHTS} malam. Pilih tarikh check-out yang lebih awal.`);
                 return;
             }
 
@@ -229,7 +246,7 @@ export default function BookingPage() {
             } catch {
                 if (cancelled) return;
                 setAvailabilityFailed(true);
-                setError('Tak dapat check tarikh kosong sekarang. Cek internet dan cuba lagi.');
+                setError('Tarikh tidak dapat disemak. Semak sambungan internet dan cuba lagi.');
             } finally {
                 if (!cancelled) setCheckingAvailability(false);
             }
@@ -248,73 +265,38 @@ export default function BookingPage() {
     calendarEndDate.setDate(monthEnd.getDate() + (6 - monthEnd.getDay()));
     const calendarDays = eachDayOfInterval({ start: calendarStartDate, end: calendarEndDate });
 
-    // Check if a date is booked
-    const isDateBookedFromCalendar = (date: Date) => {
-        return events.some(event => {
-            if (!event.summary) return false;
-            const isRelevantEvent = event.summary.toUpperCase().includes('BOOKED') || event.summary.toUpperCase().includes('TEMPAHAN');
-            if (isRelevantEvent) {
-                const checkDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-                const eventStartDate = new Date(event.start.getFullYear(), event.start.getMonth(), event.start.getDate());
-                const eventEndDate = new Date(event.end.getFullYear(), event.end.getMonth(), event.end.getDate());
-                return checkDate >= eventStartDate && checkDate < eventEndDate;
-            }
-            return false;
-        });
-    };
-
-    const isDateBookedFromSupabase = (date: Date) => {
-        const checkDate = format(date, 'yyyy-MM-dd');
-        return bookedRanges.some(range => checkDate >= range.checkIn && checkDate < range.checkOut);
-    };
-
-    const isDateBooked = (date: Date) => isDateBookedFromCalendar(date) || isDateBookedFromSupabase(date);
+    const isDateBooked = (date: Date) => booked.has(format(date, 'yyyy-MM-dd'));
 
     const isInSelectedRange = (date: Date) => {
         if (!selectedCheckIn || !selectedCheckOut) return false;
         return isAfter(date, selectedCheckIn) && isBefore(date, selectedCheckOut);
     };
 
-    const wouldCrossBookedDate = (start: Date, end: Date) => {
-        const days = eachDayOfInterval({ start, end });
-        for (let i = 0; i < days.length - 1; i++) {
-            if (isDateBooked(days[i])) return true;
-        }
-        return false;
-    };
-
-    // A booked night is still a valid departure day for the preceding stay.
-    const canDepart = (day: Date) => selectedCheckIn && !selectedCheckOut
-        && isAfter(day, selectedCheckIn) && differenceInCalendarDays(day, selectedCheckIn) <= MAX_NIGHTS
-        && !wouldCrossBookedDate(selectedCheckIn, day);
+    const pickingCheckout = editing === 'out' || (!editing && selectedCheckIn && !selectedCheckOut);
+    const validCheckout = (day: Date) => selectedCheckIn && isAfter(day, selectedCheckIn)
+        && differenceInCalendarDays(day, selectedCheckIn) <= MAX_NIGHTS
+        && !hasBookedDate(booked, selectedCheckIn, day);
 
     const handleDateClick = (day: Date) => {
-        const today = startOfDay(new Date());
-        if (isBefore(day, today) || (isDateBooked(day) && !canDepart(day)) || !isSameMonth(day, currentDate)) return;
-
-        if (!selectedCheckIn || (selectedCheckIn && selectedCheckOut)) {
-            setSelectedCheckIn(day);
-            setSelectedCheckOut(null);
-            setError(null);
+        if (calendarLoading || calendarError || isBefore(day, startOfDay(new Date()))) return;
+        if (pickingCheckout && validCheckout(day)) {
+            setSelectedCheckOut(day);
         } else {
-            if (isBefore(day, selectedCheckIn) || isSameDay(day, selectedCheckIn)) {
-                setSelectedCheckIn(day);
-                setSelectedCheckOut(null);
-                setError(null);
-            } else {
-                if (wouldCrossBookedDate(selectedCheckIn, day)) {
-                    setSelectedCheckIn(day);
-                    setSelectedCheckOut(null);
-                    setError(`Tarikh tu terkena hari yang dah ada orang book, jadi ${format(day, 'd MMMM', { locale: ms })} sekarang jadi tarikh check-in. Pilih tarikh check-out pula.`);
-                    return;
-                }
-                setSelectedCheckOut(day);
-            }
+            if (editing === 'out' || isDateBooked(day)) return;
+            setSelectedCheckIn(day);
+            const keepCheckout = editing === 'in' && selectedCheckOut && isAfter(selectedCheckOut, day)
+                && differenceInCalendarDays(selectedCheckOut, day) <= MAX_NIGHTS
+                && !hasBookedDate(booked, day, selectedCheckOut);
+            if (!keepCheckout) setSelectedCheckOut(null);
         }
+        closePicker();
+        setError(null);
+        setIsAvailable(null);
+        setAvailabilityAttempt(attempt => attempt + 1);
     };
 
     // Guest details validation
-    const fieldErrors = validateGuest({ name: guestName, phone: guestPhone, email: guestEmail, ic: guestIc });
+    const fieldErrors = validateGuest({ name: guestName, phone: guestPhone, email: guestEmail, ic: guestIc, count: guestCount });
     const showError = (field: GuestField) => touched[field] && fieldErrors[field];
     const markTouched = (field: GuestField) => setTouched(prev => ({ ...prev, [field]: true }));
 
@@ -322,7 +304,7 @@ export default function BookingPage() {
         e.preventDefault();
         const firstInvalid = (Object.keys(FIELD_IDS) as GuestField[]).find(field => fieldErrors[field]);
         if (firstInvalid) {
-            setTouched({ name: true, phone: true, email: true, ic: true });
+            setTouched({ name: true, phone: true, email: true, ic: true, count: true });
             document.getElementById(FIELD_IDS[firstInvalid])?.focus();
             return;
         }
@@ -346,13 +328,13 @@ export default function BookingPage() {
                     guestPhone: guestPhone.trim(),
                     guestEmail: guestEmail.trim(),
                     guestIc: guestIc.trim(),
-                    guestCount,
+                    guestCount: Number(guestCount),
                     checkIn: format(selectedCheckIn, 'yyyy-MM-dd'),
                     checkOut: format(selectedCheckOut, 'yyyy-MM-dd'),
                 }),
             });
         } catch {
-            setError('Internet terputus. Cek line dan tekan Bayar Deposit sekali lagi.');
+            setError('Semak sambungan internet dan tekan Bayar Deposit sekali lagi.');
             setIsSubmitting(false);
             return;
         }
@@ -379,7 +361,7 @@ export default function BookingPage() {
             const serverFailed = response.status >= 500 || response.ok;
             setError(!serverFailed && data.error
                 ? data.error
-                : 'Payment tak dapat start, tapi jangan risau, takde duit ditolak. Cuba lagi, atau WhatsApp kami di +60 17-524 0056.');
+                : 'Bayaran tidak dapat dimulakan. Sila cuba lagi atau WhatsApp kami di +60 17-524 0056.');
             setIsSubmitting(false);
             return;
         }
@@ -389,29 +371,25 @@ export default function BookingPage() {
 
     const weekDays = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
 
-    const canProceedStep1 = Boolean(selectedCheckIn && selectedCheckOut && isAvailable && !checkingAvailability);
+    const canProceedStep1 = Boolean(!calendarLoading && !calendarError && selectedCheckIn && selectedCheckOut && isAvailable && !checkingAvailability);
     const step1Hint = !selectedCheckIn
         ? 'Pilih tarikh check-in dulu.'
         : !selectedCheckOut
             ? 'Pilih tarikh check-out pula.'
             : checkingAvailability
-                ? 'Tengah check tarikh…'
+                ? 'Menyemak tarikh…'
                 : null;
 
-    const handleDateInput = (value: string, which: 'in' | 'out') => {
-        if (!value) {
-            if (which === 'in') setSelectedCheckIn(null);
-            else setSelectedCheckOut(null);
-            return;
-        }
-        const date = new Date(value + 'T00:00:00');
-        if (isNaN(date.getTime())) return;
-        if (which === 'in') {
-            setSelectedCheckIn(date);
-            if (selectedCheckOut && date >= selectedCheckOut) setSelectedCheckOut(null);
-        } else {
-            setSelectedCheckOut(date);
-        }
+    function closePicker() {
+        if (editing) document.getElementById(`check-${editing}`)?.focus({ preventScroll: true });
+        setEditing(null);
+    }
+
+    const editDate = (field: 'in' | 'out') => {
+        if (editing === field) return closePicker();
+        setEditing(field);
+        const date = field === 'in' ? selectedCheckIn : selectedCheckOut ?? selectedCheckIn;
+        if (date && !isSameMonth(date, currentDate)) setCurrentDate(date);
     };
 
     const errorBox = error && (
@@ -426,6 +404,117 @@ export default function BookingPage() {
                     Cuba lagi
                 </button>
             )}
+        </div>
+    );
+
+    const renderCalendar = (popup: boolean) => (
+        <div role="group" aria-label={pickingCheckout ? 'Pilih tarikh check-out' : 'Pilih tarikh check-in'} className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
+            <div className="bg-brand text-white p-4 flex justify-between items-center">
+                <button type="button" onClick={prevMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan sebelumnya">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                <h2 className="font-montserrat font-semibold text-lg capitalize" aria-live="polite">{format(currentDate, 'MMMM yyyy', { locale: ms })}</h2>
+                <button type="button" onClick={nextMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan seterusnya">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </div>
+
+            {calendarError && !calendarLoading && (
+                <div role="status" className="bg-warning/10 border-b border-warning/30 text-ink px-4 py-3 text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
+                    <span>Tarikh kosong tak dapat disemak. Cuba lagi untuk pilih tarikh.</span>
+                    <button
+                        type="button"
+                        onClick={() => setCalendarAttempt(attempt => attempt + 1)}
+                        className="font-semibold underline underline-offset-2 hover:text-ink cursor-pointer"
+                    >
+                        Cuba lagi
+                    </button>
+                </div>
+            )}
+
+            <div className="p-4">
+                {calendarLoading ? (
+                    <div className="flex justify-center items-center py-20" role="status">
+                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-t-2 border-brand" aria-hidden="true"></div>
+                        <span className="sr-only">Memuatkan kalendar…</span>
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2" aria-hidden="true">
+                            {weekDays.map(day => (
+                                <div key={day} className="text-center font-montserrat font-semibold text-ink-muted py-2 text-xs sm:text-sm">{day}</div>
+                            ))}
+                        </div>
+                        <div className="grid grid-cols-7 gap-1 sm:gap-2" role="group" aria-label={`Tarikh ${format(currentDate, 'MMMM yyyy', { locale: ms })}`}>
+                            {calendarDays.map(day => {
+                                const isCurrentMonth = isSameMonth(day, currentDate);
+                                if (!isCurrentMonth) {
+                                    return (
+                                        <div key={day.toString()} aria-hidden="true" />
+                                    );
+                                }
+
+                                const booked = isDateBooked(day) && !(pickingCheckout && validCheckout(day));
+                                const isToday = isSameDay(day, new Date());
+                                const isPast = isBefore(startOfDay(day), startOfDay(new Date()));
+                                const isCheckIn = Boolean(selectedCheckIn && isSameDay(day, selectedCheckIn));
+                                const isCheckOut = Boolean(selectedCheckOut && isSameDay(day, selectedCheckOut));
+                                const inRange = isInSelectedRange(day);
+                                // An occupied night can still be selected for departure.
+                                const canDepart = pickingCheckout && validCheckout(day);
+                                const canArrive = editing !== 'out' && !isDateBooked(day);
+                                const isClickable = !calendarError && !booked && !isPast && (canDepart || canArrive);
+                                const stateLabel = canDepart && isDateBooked(day) ? 'check-out sahaja' : booked ? 'sudah ditempah'
+                                    : isPast ? 'tarikh lepas'
+                                    : isCheckIn ? 'tarikh check-in'
+                                    : isCheckOut ? 'tarikh check-out'
+                                    : inRange ? 'dalam tarikh pilihan'
+                                    : !isClickable ? 'tak tersedia' : 'kosong';
+
+                                return (
+                                    <button
+                                        type="button"
+                                        key={day.toString()}
+                                        onClick={() => handleDateClick(day)}
+                                        disabled={!isClickable}
+                                        aria-pressed={isCheckIn || isCheckOut}
+                                        aria-current={isToday ? 'date' : undefined}
+                                        aria-label={`${format(day, 'EEEE, d MMMM yyyy', { locale: ms })}, ${stateLabel}`}
+                                        className={`
+                                            relative ${popup ? 'py-2' : 'p-2 sm:p-3'} text-center rounded-lg border-[1.5px] border-transparent font-montserrat text-sm tabular-nums
+                                            transition-all duration-200
+                                            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
+                                            disabled:cursor-default
+                                            ${booked && !isCheckOut ? '!border-booked/30 bg-booked-soft text-booked font-bold line-through decoration-2'
+                                              : isCheckIn || inRange ? 'bg-brand text-white font-bold'
+                                              : isCheckOut ? 'bg-ink text-white font-bold'
+                                              : isClickable ? 'bg-white !border-line text-ink font-semibold hover:!border-brand cursor-pointer'
+                                              : 'text-ink-faint'}
+                                          `}
+                                    >
+                                        {format(day, 'd')}
+                                        {isToday && !isCheckIn && !isCheckOut && (
+                                            <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-ink" aria-hidden="true" />
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </>
+                )}
+            </div>
+
+            <div className="border-t border-line p-3 bg-cream">
+                <div className="flex flex-wrap justify-center gap-4 text-xs font-montserrat text-ink">
+                    <div className="flex items-center"><div className="w-3 h-3 bg-white border-[1.5px] border-field rounded-[3px] mr-1.5" aria-hidden="true"></div>Kosong</div>
+                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" aria-hidden="true"></span>Booked</div>
+                    <div className="flex items-center"><div className="w-3 h-3 bg-brand rounded mr-1.5" aria-hidden="true"></div>Dipilih</div>
+                </div>
+            </div>
         </div>
     );
 
@@ -498,32 +587,42 @@ export default function BookingPage() {
                             <p className="text-brand font-montserrat font-semibold mt-1">RM350 semalam</p>
                         </div>
 
-                        {/* Date inputs for manual entry */}
+                        {/* Both fields use the same availability-aware calendar. */}
                         <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 mb-6">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div>
-                                    <label htmlFor="check-in" className="block text-sm font-semibold text-ink font-montserrat mb-2">Check-in</label>
-                                    <input
-                                        id="check-in"
-                                        type="date"
-                                        value={selectedCheckIn ? format(selectedCheckIn, 'yyyy-MM-dd') : ''}
-                                        min={format(new Date(), 'yyyy-MM-dd')}
-                                        onChange={(e) => handleDateInput(e.target.value, 'in')}
-                                        className={inputClass(false)}
-                                    />
-                                </div>
-                                <div>
-                                    <label htmlFor="check-out" className="block text-sm font-semibold text-ink font-montserrat mb-2">Check-out</label>
-                                    <input
-                                        id="check-out"
-                                        type="date"
-                                        value={selectedCheckOut ? format(selectedCheckOut, 'yyyy-MM-dd') : ''}
-                                        min={format(selectedCheckIn ? addDays(selectedCheckIn, 1) : new Date(), 'yyyy-MM-dd')}
-                                        max={selectedCheckIn ? format(addDays(selectedCheckIn, MAX_NIGHTS), 'yyyy-MM-dd') : undefined}
-                                        onChange={(e) => handleDateInput(e.target.value, 'out')}
-                                        className={inputClass(false)}
-                                    />
-                                </div>
+                            <div ref={fieldsRef} className="relative grid grid-cols-1 sm:grid-cols-2 gap-4"
+                                onKeyDown={event => { if (event.key === 'Escape') closePicker(); }}>
+                                {(['in', 'out'] as const).map(field => {
+                                    const date = field === 'in' ? selectedCheckIn : selectedCheckOut;
+                                    return (
+                                        <div key={field}>
+                                            <label htmlFor={`check-${field}`} className="block text-sm font-semibold text-ink font-montserrat mb-2">Check-{field}</label>
+                                            <button
+                                                type="button"
+                                                id={`check-${field}`}
+                                                aria-label={`Check-${field}, ${date ? format(date, 'dd/MM/yyyy') : 'pilih tarikh'}`}
+                                                aria-haspopup="dialog"
+                                                aria-controls={editing === field ? "date-picker" : undefined}
+                                                aria-expanded={editing === field}
+                                                disabled={field === 'out' && !selectedCheckIn}
+                                                onClick={() => editDate(field)}
+                                                className={`${inputClass(false)} flex items-center justify-between aria-expanded:border-brand aria-expanded:bg-wall disabled:opacity-60`}
+                                            >
+                                                {date ? format(date, 'dd/MM/yyyy') : 'dd/mm/yyyy'}
+                                                <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                                    <rect x="3" y="5" width="18" height="16" rx="2" />
+                                                    <path d="M7 3v4m10-4v4M3 11h18" />
+                                                </svg>
+                                            </button>
+                                            {editing === field && (
+                                                <div id="date-picker" role="dialog" aria-label={`Pilih tarikh check-${field}`}
+                                                    ref={popupRef} tabIndex={-1}
+                                                    className={`absolute z-30 mt-2 max-h-[80dvh] overflow-y-auto w-full max-w-sm rounded-2xl bg-white shadow-xl outline-none ${field === 'in' ? 'left-0' : 'right-0'}`}>
+                                                    {renderCalendar(true)}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
 
                             {/* Price summary */}
@@ -532,7 +631,7 @@ export default function BookingPage() {
                                     <span className="text-ink-muted font-montserrat">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                     <span className="text-2xl font-playfair font-bold text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     <span className="w-full text-sm text-ink-muted font-montserrat">
-                                        Bayar deposit RM{depositAmount} je sekarang, baki RM{balanceAmount.toLocaleString('ms-MY')} bayar masa check-in.
+                                        Bayar deposit RM{depositAmount} sekarang dan baki RM{balanceAmount.toLocaleString('ms-MY')} semasa check-in.
                                     </span>
                                 </div>
                             )}
@@ -541,7 +640,7 @@ export default function BookingPage() {
                                 {checkingAvailability && (
                                     <div className="mt-3 flex items-center text-sm text-brand font-montserrat">
                                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-brand mr-2" aria-hidden="true"></div>
-                                        Tengah check tarikh…
+                                        Menyemak tarikh…
                                     </div>
                                 )}
                             </div>
@@ -549,121 +648,7 @@ export default function BookingPage() {
                             {errorBox}
                         </div>
 
-                        {/* Calendar */}
-                        <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
-                            <div className="bg-brand text-white p-4 flex justify-between items-center">
-                                <button type="button" onClick={prevMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan sebelumnya">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-                                    </svg>
-                                </button>
-                                <h2 className="font-montserrat font-semibold text-lg capitalize" aria-live="polite">{format(currentDate, 'MMMM yyyy', { locale: ms })}</h2>
-                                <button type="button" onClick={nextMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan seterusnya">
-                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                    </svg>
-                                </button>
-                            </div>
-
-                            {calendarError && !calendarLoading && (
-                                <div role="status" className="bg-warning/10 border-b border-warning/30 text-ink px-4 py-3 text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
-                                    <span>Ada tarikh yang dah di-book tak dapat load. Jangan risau, tarikh yang dipilih tetap akan dicek sebelum bayar.</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => setCalendarAttempt(attempt => attempt + 1)}
-                                        className="font-semibold underline underline-offset-2 hover:text-ink cursor-pointer"
-                                    >
-                                        Cuba lagi
-                                    </button>
-                                </div>
-                            )}
-
-                            <div className="p-4">
-                                {calendarLoading ? (
-                                    <div className="flex justify-center items-center py-20" role="status">
-                                        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-t-2 border-brand" aria-hidden="true"></div>
-                                        <span className="sr-only">Memuatkan kalendar…</span>
-                                    </div>
-                                ) : (
-                                    <>
-                                        <div className="grid grid-cols-7 gap-1 sm:gap-2 mb-2" aria-hidden="true">
-                                            {weekDays.map(day => (
-                                                <div key={day} className="text-center font-montserrat font-semibold text-ink-muted py-2 text-xs sm:text-sm">{day}</div>
-                                            ))}
-                                        </div>
-                                        <div className="grid grid-cols-7 gap-1 sm:gap-2" role="group" aria-label={`Tarikh ${format(currentDate, 'MMMM yyyy', { locale: ms })}`}>
-                                            {calendarDays.map(day => {
-                                                const isCurrentMonth = isSameMonth(day, currentDate);
-                                                if (!isCurrentMonth) {
-                                                    return (
-                                                        <div key={day.toString()} aria-hidden="true" />
-                                                    );
-                                                }
-
-                                                const booked = isDateBooked(day) && !canDepart(day);
-                                                const isToday = isSameDay(day, new Date());
-                                                const isPast = isBefore(startOfDay(day), startOfDay(new Date()));
-                                                const isCheckIn = Boolean(selectedCheckIn && isSameDay(day, selectedCheckIn));
-                                                const isCheckOut = Boolean(selectedCheckOut && isSameDay(day, selectedCheckOut));
-                                                const inRange = isInSelectedRange(day);
-                                                const isClickable = !booked && !isPast;
-                                                // A booked night inside the chosen stay (typed into the date boxes).
-                                                // The check-out day is not a night, so a booked check-out day is fine.
-                                                const bookedNight = booked && !isPast && (isCheckIn || inRange);
-
-                                                const stateLabel = bookedNight ? `${isCheckIn ? 'tarikh check-in' : 'dalam tarikh pilihan'}, tapi dah ada orang book`
-                                                    : isCheckIn ? 'tarikh check-in'
-                                                        : isCheckOut ? 'tarikh check-out'
-                                                            : inRange ? 'dalam tarikh pilihan'
-                                                                : isPast ? 'dah lepas'
-                                                                    : booked ? 'dah ada orang book'
-                                                                        : 'kosong';
-
-                                                return (
-                                                    <button
-                                                        type="button"
-                                                        key={day.toString()}
-                                                        onClick={() => handleDateClick(day)}
-                                                        disabled={!isClickable}
-                                                        aria-pressed={isCheckIn || isCheckOut}
-                                                        aria-current={isToday ? 'date' : undefined}
-                                                        aria-label={`${format(day, 'EEEE, d MMMM yyyy', { locale: ms })}, ${stateLabel}`}
-                                                        className={`
-                              relative p-2 sm:p-3 text-center rounded-lg border-[1.5px] border-transparent font-montserrat text-sm tabular-nums
-                              transition-all duration-200
-                              focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
-                              disabled:cursor-default
-                              ${isPast ? 'text-ink-faint' : ''}
-                              ${booked && !isPast && !isCheckOut ? 'bg-[#E9EDEF] text-ink-faint line-through' : ''}
-                              ${bookedNight ? 'ring-2 ring-booked font-bold' : ''}
-                              ${!booked && !isPast && !isCheckIn && !isCheckOut && !inRange ? 'bg-white !border-line text-ink font-semibold hover:!border-brand cursor-pointer' : ''}
-                              ${isCheckIn && !bookedNight ? 'bg-brand text-white font-bold' : ''}
-                              ${isCheckOut ? 'bg-ink text-white font-bold' : ''}
-                              ${inRange && !bookedNight ? 'bg-brand text-white font-bold' : ''}
-                              
-                              
-                            `}
-                                                    >
-                                                        {format(day, 'd')}
-                                                        {isToday && !isCheckIn && !isCheckOut && (
-                                                            <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-ink" aria-hidden="true" />
-                                                        )}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="border-t border-line p-3 bg-cream">
-                                <div className="flex flex-wrap justify-center gap-4 text-xs font-montserrat text-ink">
-                                    <div className="flex items-center"><div className="w-3 h-3 bg-white border-[1.5px] border-field rounded-[3px] mr-1.5" aria-hidden="true"></div>Kosong</div>
-                                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] bg-[#E9EDEF]" aria-hidden="true"></span>Booked</div>
-                                    <div className="flex items-center"><div className="w-3 h-3 bg-brand rounded mr-1.5" aria-hidden="true"></div>Dipilih</div>
-                                </div>
-                            </div>
-                        </div>
+                        {renderCalendar(false)}
 
                         {/* Next Button */}
                         <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-6">
@@ -692,7 +677,7 @@ export default function BookingPage() {
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
                             <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Info Tetamu</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Isi sikit info untuk booking ni</p>
+                            <p className="text-ink-muted font-montserrat mt-2">Isi maklumat anda untuk pengesahan tempahan.</p>
                         </div>
 
                         {/* Booking summary mini card */}
@@ -717,13 +702,17 @@ export default function BookingPage() {
 
                         {/* Form */}
                         <form id="guest-form" noValidate onSubmit={handleGuestSubmit}>
+                            <p className="mb-4 text-sm leading-relaxed text-ink-muted">
+                                Kami menggunakan maklumat anda untuk mengurus tempahan dan mengesahkan identiti semasa daftar masuk.{' '}
+                                <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">Baca dasar privasi</Link>
+                            </p>
                             <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 space-y-5">
                                 {error && (
                                     <div role="alert" className="bg-booked-soft border border-danger/30 text-danger px-4 py-3 rounded-lg text-sm font-montserrat">{error}</div>
                                 )}
 
                                 <div>
-                                    <label htmlFor={FIELD_IDS.name} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Nama Penuh</label>
+                                    <label htmlFor={FIELD_IDS.name} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Nama Penuh <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
                                     <input
                                         id={FIELD_IDS.name} name="name" type="text" autoComplete="name" maxLength={100}
                                         value={guestName} onChange={(e) => setGuestName(e.target.value)} onBlur={() => markTouched('name')}
@@ -736,7 +725,7 @@ export default function BookingPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div>
-                                        <label htmlFor={FIELD_IDS.phone} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. Telefon</label>
+                                        <label htmlFor={FIELD_IDS.phone} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. Telefon <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
                                         <input
                                             id={FIELD_IDS.phone} name="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={20}
                                             value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} onBlur={() => markTouched('phone')}
@@ -747,7 +736,7 @@ export default function BookingPage() {
                                         {showError('phone') && <p id={`${FIELD_IDS.phone}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.phone}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Email</label>
+                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Email <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
                                         <input
                                             id={FIELD_IDS.email} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254}
                                             value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} onBlur={() => markTouched('email')}
@@ -761,7 +750,7 @@ export default function BookingPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div>
-                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC</label>
+                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
                                         <input
                                             id={FIELD_IDS.ic} name="ic" type="text" autoComplete="off" maxLength={20}
                                             value={guestIc} onChange={(e) => setGuestIc(e.target.value)} onBlur={() => markTouched('ic')}
@@ -772,16 +761,15 @@ export default function BookingPage() {
                                         {showError('ic') && <p id={`${FIELD_IDS.ic}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.ic}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor="guest-count" className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Berapa Orang</label>
-                                        <select
-                                            id="guest-count" name="guestCount"
-                                            value={guestCount} onChange={(e) => setGuestCount(parseInt(e.target.value))}
-                                            className={inputClass(false)}
-                                        >
-                                            {Array.from({ length: MAX_GUESTS }, (_, i) => i + 1).map(n => (
-                                                <option key={n} value={n}>{n} orang</option>
-                                            ))}
-                                        </select>
+                                        <label htmlFor={FIELD_IDS.count} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Bilangan Tetamu <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                        <input
+                                            id={FIELD_IDS.count} name="guestCount" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} step={1}
+                                            value={guestCount} onChange={e => setGuestCount(e.target.value)}
+                                            onBlur={() => markTouched('count')}
+                                            required aria-invalid={Boolean(showError('count'))} aria-describedby={showError('count') ? 'guest-count-error' : undefined}
+                                            className={inputClass(Boolean(showError('count')))}
+                                        />
+                                        {showError('count') && <p id="guest-count-error" className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.count}</p>}
                                     </div>
                                 </div>
                             </div>
@@ -811,7 +799,7 @@ export default function BookingPage() {
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
                             <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Semak Booking</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Cek semua betul dulu sebelum bayar</p>
+                            <p className="text-ink-muted font-montserrat mt-2">Semak maklumat tempahan sebelum membuat bayaran.</p>
                         </div>
 
                         <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
@@ -839,7 +827,7 @@ export default function BookingPage() {
                                         ['No. Telefon', guestPhone.trim()],
                                         ['Email', guestEmail.trim()],
                                         ['No. IC', guestIc.trim()],
-                                        ['Tetamu', `${guestCount} orang`],
+                                        ['Tetamu', `${Number(guestCount)} orang`],
                                     ].map(([label, value]) => (
                                         <div key={label} className="flex justify-between gap-4 font-montserrat text-sm">
                                             <dt className="text-ink-muted shrink-0">{label}</dt>
@@ -854,7 +842,7 @@ export default function BookingPage() {
                                         <span className="text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                     <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-line">
-                                        <span className="text-ink-muted">Baki, bayar online masa check-in</span>
+                                        <span className="text-ink-muted">Baki semasa check-in</span>
                                         <span className="text-ink">RM{balanceAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                     <div className="flex justify-between items-center pt-2 border-t border-dashed border-line">
@@ -873,10 +861,14 @@ export default function BookingPage() {
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
-                                        <p>Tarikh ni kami hold <strong>{HOLD_MINUTES} minit</strong> lepas tekan bayar.</p>
+                                        <p>Kami akan menyimpan tarikh pilihan anda selama <strong>{HOLD_MINUTES} minit</strong> selepas anda menekan Bayar Deposit.</p>
                                         <p>
-                                            Deposit RM{depositAmount} <strong>tak boleh refund</strong> kalau cancel.
-                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} bayar online masa check-in, sebelum ambil kunci.
+                                            Deposit RM{depositAmount} <strong>tidak akan dikembalikan</strong> jika tempahan dibatalkan.
+                                            Sila bayar baki RM{balanceAmount.toLocaleString('ms-MY')} secara online semasa check-in sebelum mengambil kunci.
+                                        </p>
+                                        <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
+                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar bayaran balik</Link>
+                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Penghantaran pengesahan</Link>
                                         </p>
                                     </div>
                                 </div>
