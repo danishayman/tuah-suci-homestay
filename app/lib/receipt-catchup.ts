@@ -5,6 +5,7 @@
 import { getSupabase, Booking } from './supabase';
 import { issueReceipt, type Receipt } from './receipts';
 import { sendReceiptEmail } from './receipt-email';
+import { sendTelegramPaymentDocuments } from './notify';
 
 const LOOKBACK_DAYS = 7;
 // Leave alone payments from the last few minutes: their own request may still be emailing.
@@ -54,8 +55,9 @@ export async function catchUpReceipts(now: Date = new Date()): Promise<CatchUpRe
             }
             for (const kind of missing) {
                 try {
-                    await issueReceipt(booking, kind);
+                    const issued = await issueReceipt(booking, kind);
                     result.issued += 1;
+                    await sendTelegramPaymentDocuments(issued.booking, issued.receipt);
                 } catch (error) {
                     result.failed += 1;
                     console.error(`Booking ${booking.id}: catch-up could not issue ${kind} receipt`, error);

@@ -1,10 +1,12 @@
 import type { Booking } from './supabase';
-import type { Receipt } from './documents';
+import { invoiceView, receiptView, type Receipt } from './documents';
 import { balanceDue } from './pricing';
 import { formatDate } from './dateFormat';
 import { statusUrl } from './site';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
+import { renderDocumentPdf } from './receipt-pdf';
+import { getReceipts } from './receipts';
 
 const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
 
@@ -48,6 +50,48 @@ export async function sendTelegram(html: string): Promise<boolean> {
     }
 }
 
+/** Sends the invoice and the receipt for this payment to the same chat as the owner alert. */
+export async function sendTelegramPaymentDocuments(booking: Booking, receipt: Receipt): Promise<void> {
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const chatId = process.env.TELEGRAM_CHAT_ID;
+    if (!token || !chatId) return;
+
+    try {
+        const receipts = await getReceipts(booking.id);
+        const payments = receipt.kind === 'deposit' ? receipts.filter((row) => row.kind === 'deposit') : receipts;
+        const invoice = invoiceView(booking, payments);
+        const paymentReceipt = receiptView(booking, receipt, payments);
+        const [invoicePdf, receiptPdf] = await Promise.all([
+            renderDocumentPdf(invoice),
+            renderDocumentPdf(paymentReceipt),
+        ]);
+
+        const form = new FormData();
+        form.set('chat_id', chatId);
+        form.set('media', JSON.stringify([
+            {
+                type: 'document',
+                media: 'attach://invoice',
+                caption: receipt.kind === 'deposit' ? 'Deposit diterima' : 'Bayaran penuh diterima',
+            },
+            { type: 'document', media: 'attach://receipt' },
+        ]));
+        form.set('invoice', new Blob([new Uint8Array(invoicePdf)], { type: 'application/pdf' }), invoice.filename);
+        form.set('receipt', new Blob([new Uint8Array(receiptPdf)], { type: 'application/pdf' }), paymentReceipt.filename);
+
+        const response = await fetch(`https://api.telegram.org/bot${token}/sendMediaGroup`, {
+            method: 'POST',
+            body: form,
+            signal: AbortSignal.timeout(10_000),
+        });
+        if (!response.ok) {
+            console.error(`Receipt ${receipt.receipt_no}: Telegram PDF upload failed (${response.status})`);
+        }
+    } catch (error) {
+        console.error(`Receipt ${receipt.receipt_no}: could not send payment PDFs to Telegram`, error);
+    }
+}
+
 /**
  * A guest's phone number in the form WhatsApp links need: digits only, with the
  * country code. Malaysian numbers typed locally (012-345 6789, 12-345 6789) get 60.
@@ -83,13 +127,13 @@ function whatsAppLine(booking: Booking, label: string, message: string): string 
 function confirmationWhatsApp(booking: Booking): string {
     const balance = balanceDue(booking);
     return [
-        `Salam ${booking.guest_name}, terima kasih sebab tempah Tuah Suci Homestay!`,
+        `Salam ${booking.guest_name}, terima kasih kerana memilih Tuah Suci Homestay!`,
         '',
-        `Tempahan dari ${formatDate(booking.check_in)} sampai ${formatDate(booking.check_out)} (${booking.total_nights} malam) dah sah. Kami dah terima deposit ${money(booking.deposit_amount)}.`,
+        `Tempahan dari *${formatDate(booking.check_in)}* sehingga *${formatDate(booking.check_out)}* (${booking.total_nights} malam). Deposit telah diterima.`,
         ...(balance > 0
             ? [
                   '',
-                  `Baki ${money(balance)} boleh bayar online bila-bila masa guna link di bawah. Tak perlu bayar awal. Boleh juga bayar pada hari check-in sebelum ambil kunci.`,
+                  `Baki ${money(balance)} boleh dibayar online pada bila-bila masa sebelum pengambilan kunci guna link di bawah.`,
               ]
             : []),
         '',
@@ -239,6 +283,7 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             whatsAppLine(booking, `Send confirmation to ${booking.guest_name} via WhatsApp`, confirmationWhatsApp(booking)),
         ].join('\n')
     );
+    if (receipt) await sendTelegramPaymentDocuments(booking, receipt);
 }
 
 /** Balance paid: emails the guest the final receipt, and tells the owner the keys can be handed over. */
@@ -257,6 +302,7 @@ export async function notifyBalancePaid(booking: Booking, calendarUpdated: boole
             receiptLine(booking, receipt, emailed),
         ].join('\n')
     );
+    if (receipt) await sendTelegramPaymentDocuments(booking, receipt);
 }
 
 /** Check-in morning: emails the guest the link to pay the balance. Returns false if not sent. */

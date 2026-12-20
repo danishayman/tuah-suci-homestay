@@ -861,10 +861,10 @@ export default function BookingPage() {
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
-                                        <p>Kami simpan tarikh pilihan selama <strong>{HOLD_MINUTES} minit</strong> lepas tekan Bayar Deposit.</p>
+                                        <p>Tarikh yang anda pilih akan diperuntukkan untuk tempahan anda selama <strong>{HOLD_MINUTES} minit</strong> selepas anda menekan butang Bayar Deposit.</p>
                                         <p>
-                                            Deposit RM{depositAmount} <strong>tak dipulangkan</strong> kalau batalkan tempahan.
-                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} boleh bayar online bila-bila masa lepas tempahan dah sah, termasuk pada hari check-in sebelum ambil kunci.
+                                            Deposit sebanyak RM{depositAmount} <strong>tidak akan dipulangkan</strong> sekiranya anda membatalkan tempahan.
+                                            Baki sebanyak RM{balanceAmount.toLocaleString('ms-MY')} boleh dijelaskan secara dalam talian pada bila-bila masa selepas tempahan disahkan, termasuk pada hari daftar masuk sebelum pengambilan kunci.
                                         </p>
                                         <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
                                             <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Refund policy</Link>
@@ -909,6 +909,11 @@ export default function BookingPage() {
                                 )}
                             </button>
                         </div>
+                        {isSubmitting && (
+                            <p role="status" className="mt-3 text-sm font-montserrat text-ink-muted sm:text-right">
+                                Sila tunggu sehingga halaman pembayaran dibuka. Jangan muat semula halaman ini atau tutup pelayar.
+                            </p>
+                        )}
                     </div>
                 )}
             </main>

@@ -10,6 +10,7 @@ import { formatDate } from '@/app/lib/dateFormat';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
+const PAYMENT_CHECK_NOTICE = 'Sila tunggu sehingga semakan selesai. Jangan muat semula halaman ini atau tutup pelayar.';
 
 type BookingDocument = { type: 'invoice' | 'receipt'; number: string; kind?: 'deposit' | 'balance' };
 
@@ -33,8 +34,8 @@ type View =
 
 const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: string; tone: string }> = {
     confirmed: {
-        title: 'Tempahan dah sah',
-        message: 'Terima kasih! Kami dah terima deposit.',
+        title: 'Tempahan Disahkan',
+        message: 'Terima kasih. Bayaran deposit anda telah diterima.',
         tone: 'bg-success',
     },
     balanceDue: {
@@ -43,8 +44,8 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-warning',
     },
     balanceProcessing: {
-        title: 'Tengah semak bayaran baki',
-        message: 'Tunggu sekejap ya. Kami tengah sahkan bayaran baki.',
+        title: 'Semakan bayaran baki',
+        message: PAYMENT_CHECK_NOTICE,
         tone: 'bg-warning',
     },
     balanceLate: {
@@ -53,13 +54,13 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-danger',
     },
     fullyPaid: {
-        title: 'Dah bayar penuh',
-        message: 'Terima kasih! Tunjukkan halaman ni masa ambil kunci ya.',
+        title: 'Bayaran Penuh Diterima',
+        message: 'Terima kasih. Sila tunjukkan halaman ini semasa mengambil kunci.',
         tone: 'bg-success',
     },
     processing: {
-        title: 'Tengah semak bayaran',
-        message: 'Tunggu sekejap ya. Kami tengah sahkan bayaran.',
+        title: 'Semakan bayaran',
+        message: PAYMENT_CHECK_NOTICE,
         tone: 'bg-warning',
     },
     unpaid: {
@@ -96,9 +97,9 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
 
 function Spinner() {
     return (
-        <div className="min-h-screen bg-cream flex items-center justify-center" role="status">
+        <div className="min-h-screen bg-cream flex flex-col items-center justify-center gap-4 p-4 text-center" role="status">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-t-2 border-brand" aria-hidden="true"></div>
-            <span className="sr-only">Tengah semak status tempahan…</span>
+            <p className="max-w-xs text-sm font-montserrat text-ink-muted">{PAYMENT_CHECK_NOTICE}</p>
         </div>
     );
 }
@@ -250,8 +251,8 @@ function BookingStatusContent() {
                     <dl className="p-6 space-y-3">
                         {[
                             ['Nama', booking.guest_name],
-                            ['Check-in', formatDate(booking.check_in)],
-                            ['Check-out', formatDate(booking.check_out)],
+                            ['Daftar masuk', formatDate(booking.check_in)],
+                            ['Daftar keluar', formatDate(booking.check_out)],
                             ['Malam', `${booking.total_nights} malam`],
                             ['Tetamu', `${booking.guest_count} orang`],
                         ].map(([label, value]) => (
@@ -262,7 +263,7 @@ function BookingStatusContent() {
                         ))}
                         {[
                             ['Jumlah', formatRM(booking.total_amount)],
-                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (dah dibayar)' : ''}`],
+                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (paid)' : ''}`],
                         ].map(([label, value]) => (
                             <div key={label} className="flex justify-between items-center gap-4 py-2 border-b border-line">
                                 <dt className="text-sm text-ink-muted font-montserrat shrink-0">{label}</dt>
@@ -274,13 +275,13 @@ function BookingStatusContent() {
                                 <dt className="text-sm text-ink-muted font-montserrat">
                                     Baki
                                     {booking.balance_status !== 'paid' && (
-                                        <span className="block text-xs">Bayar online bila-bila masa sebelum atau pada hari check-in ({formatDate(booking.check_in)})</span>
+                                        <span className="block text-xs">Baki boleh dijelaskan secara dalam talian selewat-lewatnya pada hari daftar masuk ({formatDate(booking.check_in)}).</span>
                                     )}
                                 </dt>
                                 <dd className="text-lg font-bold text-ink font-playfair text-right">
                                     {formatRM(balance)}
                                     {booking.balance_status === 'paid' && (
-                                        <span className="block text-xs font-montserrat font-semibold text-success">Dah bayar penuh</span>
+                                        <span className="block text-xs font-montserrat font-semibold text-success">Dibayar sepenuhnya</span>
                                     )}
                                 </dd>
                             </div>
@@ -292,7 +293,7 @@ function BookingStatusContent() {
                 {isConfirmed && documents.length > 0 && (
                     <section className="px-6 pb-6" aria-labelledby="documents-heading">
                         <h2 id="documents-heading" className="text-sm font-bold text-ink font-montserrat mb-2">
-                            Invois & Resit
+                            Invois dan Resit
                         </h2>
                         <ul className="divide-y divide-line border border-line rounded-lg">
                             {documents.map((doc) => {
@@ -329,7 +330,7 @@ function BookingStatusContent() {
                         <>
                             {view === 'confirmed' && (
                                 <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
-                                    Tak perlu bayar awal. Boleh bayar baki sekarang atau pada hari check-in (<strong>{booking && formatDate(booking.check_in)}</strong>) sebelum ambil kunci. Kami akan hantar link bayaran melalui e-mel pada pagi check-in.
+                                    Baki bayaran boleh dijelaskan mulai sekarang hingga hari daftar masuk (<strong>{booking && formatDate(booking.check_in)}</strong>), sebelum pengambilan kunci. Pautan pembayaran akan dihantar melalui e-mel pada pagi hari daftar masuk.
                                 </p>
                             )}
                             {balanceError && (
@@ -344,6 +345,11 @@ function BookingStatusContent() {
                             >
                                 {startingBalance ? 'Memproses…' : `Bayar Baki — ${formatRM(balance)}`}
                             </button>
+                            {startingBalance && (
+                                <p role="status" className="text-sm font-montserrat text-ink-muted">
+                                    Sila tunggu sehingga halaman pembayaran dibuka. Jangan muat semula halaman ini atau tutup pelayar.
+                                </p>
+                            )}
                         </>
                     )}
 
