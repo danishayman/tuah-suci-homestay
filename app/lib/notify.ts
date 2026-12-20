@@ -72,12 +72,17 @@ export function whatsAppLink(phone: string, message: string): string | null {
     return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }
 
-/** A Telegram line with a tap-to-send WhatsApp link, or a note when the number is unusable. */
+/**
+ * The message for the guest, for the owner to send on WhatsApp: a tap-to-send link that
+ * opens WhatsApp with it ready, and the full text in a block Telegram lets you copy, for
+ * pasting by hand (or when the guest's number cannot be turned into a link).
+ */
 function whatsAppLine(booking: Booking, label: string, message: string): string {
     const link = whatsAppLink(booking.guest_phone, message);
-    return link
+    const send = link
         ? `📲 <a href="${escapeHtml(link)}">${escapeHtml(label)}</a>`
-        : `⚠️ Nombor telefon ${escapeHtml(booking.guest_phone)} tidak sah untuk WhatsApp - hantar pautan secara manual.`;
+        : `⚠️ Nombor telefon ${escapeHtml(booking.guest_phone)} tidak sah untuk WhatsApp - salin mesej di bawah dan hantar secara manual.`;
+    return `${send}\n📋 Mesej untuk tetamu (tekan untuk salin):\n<pre>${escapeHtml(message)}</pre>`;
 }
 
 function confirmationWhatsApp(booking: Booking): string {
