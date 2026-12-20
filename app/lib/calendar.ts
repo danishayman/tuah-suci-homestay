@@ -1,0 +1,133 @@
+import { google } from 'googleapis';
+import type { Booking } from './supabase';
+
+const TIME_ZONE = 'Asia/Kuala_Lumpur';
+
+// The service account needs "Make changes to events" on the calendar for inserts to work.
+function calendarClient() {
+    return google.calendar({
+        version: 'v3',
+        auth: new google.auth.JWT({
+            email: process.env.GOOGLE_CLIENT_EMAIL,
+            key: process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n'),
+            scopes: ['https://www.googleapis.com/auth/calendar.events'],
+        }),
+    });
+}
+
+export type BlockedEvent = {
+    start: { dateTime?: string; date?: string };
+    end: { dateTime?: string; date?: string };
+};
+
+function isBookingEvent(summary?: string | null) {
+    const upper = (summary || '').toUpperCase();
+    return upper.includes('BOOKED') || upper.includes('TEMPAHAN');
+}
+
+/** Calendar events that block dates, with every detail except the times stripped. */
+export async function listBlockedEvents(timeMin: string, timeMax?: string): Promise<BlockedEvent[]> {
+    const calendarId = process.env.GOOGLE_CALENDAR_ID;
+    if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID is not set');
+
+    const response = await calendarClient().events.list({
+        calendarId,
+        timeMin,
+        timeMax: timeMax || undefined,
+        singleEvents: true,
+        orderBy: 'startTime',
+        maxResults: 250,
+    });
+
+    return (response.data.items || [])
+        .filter((event) => isBookingEvent(event.summary))
+        .map((event) => ({
+            start: { dateTime: event.start?.dateTime ?? undefined, date: event.start?.date ?? undefined },
+            end: { dateTime: event.end?.dateTime ?? undefined, date: event.end?.date ?? undefined },
+        }));
+}
+
+function toLocalDate(point: { dateTime?: string; date?: string }): string | null {
+    if (point.date) return point.date;
+    if (!point.dateTime) return null;
+    // en-CA formats as yyyy-MM-dd
+    return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date(point.dateTime));
+}
+
+/** True when a manually-entered calendar event blocks any night of [checkIn, checkOut). */
+export async function isBlockedInCalendar(checkIn: string, checkOut: string): Promise<boolean> {
+    const events = await listBlockedEvents(
+        new Date(`${checkIn}T00:00:00+08:00`).toISOString(),
+        new Date(`${checkOut}T00:00:00+08:00`).toISOString()
+    );
+    return events.some((event) => {
+        const start = toLocalDate(event.start);
+        const end = toLocalDate(event.end);
+        if (!start || !end) return false;
+        // Event blocks nights [start, end); the stay needs nights [checkIn, checkOut).
+        return start < checkOut && end > checkIn;
+    });
+}
+
+function balanceLine(booking: Booking): string {
+    const balance = (booking.total_amount - booking.deposit_amount) / 100;
+    return booking.balance_status === 'paid'
+        ? `Baki: RM${balance.toFixed(2)} (DIBAYAR)`
+        : `Baki: RM${balance.toFixed(2)} (belum dibayar - dibayar pada hari daftar masuk)`;
+}
+
+/** Adds the paid booking to the calendar as an all-day event. Returns the event id. */
+export async function createBookingEvent(booking: Booking): Promise<string> {
+    const calendarId = process.env.GOOGLE_CALENDAR_ID;
+    if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID is not set');
+
+    // Deterministic id (hex is valid base32hex) so a repeated call cannot create a duplicate.
+    const eventId = booking.id.replace(/-/g, '');
+    try {
+        await calendarClient().events.insert({
+            calendarId,
+            requestBody: {
+                id: eventId,
+                summary: `TEMPAHAN - ${booking.guest_name} (${booking.guest_count} org)`,
+                description: [
+                    `Nama: ${booking.guest_name}`,
+                    `Telefon: ${booking.guest_phone}`,
+                    `Emel: ${booking.guest_email}`,
+                    `Tetamu: ${booking.guest_count}`,
+                    `Malam: ${booking.total_nights}`,
+                    `Jumlah: RM${(booking.total_amount / 100).toFixed(2)}`,
+                    `Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (dibayar)`,
+                    balanceLine(booking),
+                    `ID Tempahan: ${booking.id}`,
+                ].join('\n'),
+                // All-day events use an exclusive end date, so checkout day stays free.
+                start: { date: booking.check_in },
+                end: { date: booking.check_out },
+            },
+        });
+    } catch (error) {
+        const status = (error as { code?: number; status?: number }).code ?? (error as { status?: number }).status;
+        if (status !== 409) throw error; // 409 = event already exists
+    }
+    return eventId;
+}
+
+/** Marks the balance as paid on the booking's calendar event. */
+export async function markBalancePaidInCalendar(booking: Booking): Promise<void> {
+    const calendarId = process.env.GOOGLE_CALENDAR_ID;
+    if (!calendarId || !booking.calendar_event_id) return;
+    const calendar = calendarClient();
+    const { data: event } = await calendar.events.get({ calendarId, eventId: booking.calendar_event_id });
+    const description = (event.description || '')
+        .split('\n')
+        .filter((line) => !line.startsWith('Baki:'))
+        .concat(balanceLine(booking))
+        .join('\n');
+    // Keep "TEMPAHAN" in the title: it is what makes the event block dates.
+    const summary = event.summary || `TEMPAHAN - ${booking.guest_name}`;
+    await calendar.events.patch({
+        calendarId,
+        eventId: booking.calendar_event_id,
+        requestBody: { summary: summary.endsWith(' - LUNAS') ? summary : `${summary} - LUNAS`, description },
+    });
+}

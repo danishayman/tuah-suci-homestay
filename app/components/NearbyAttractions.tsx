@@ -13,40 +13,38 @@ type AttractionProps = {
 const Attraction = ({ title, description, distance, imagePath, linkUrl, altText }: AttractionProps) => {
     return (
         <div className="bg-white rounded-lg overflow-hidden shadow-md hover:shadow-lg transition-all duration-300">
-            <div className="relative h-40 sm:h-48 w-full">
-                <div className="absolute inset-0 bg-[#F5EEDC]/50 flex items-center justify-center">
-                    <p className="text-[#183B4E] text-sm font-medium">Image placeholder: {title}</p>
-                </div>
-                {/*Image Placeholder*/}
+            {/* The cream fill shows while the photo loads or if it fails. */}
+            <div className="relative h-40 sm:h-48 w-full bg-cream">
                 {<Image
                     src={imagePath}
                     alt={altText}
                     fill
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 hover:scale-110"
+                    className="object-cover transition-transform duration-500 ease-out-expo motion-safe:hover:scale-105"
                 />}
             </div>
 
             <div className="p-3 sm:p-4">
                 <div className="mb-1.5 sm:mb-2">
                     <div className="flex justify-end mb-1">
-                        <span className="text-xs bg-[#F5EEDC] text-[#183B4E] px-2 py-1 rounded-full font-montserrat font-medium whitespace-nowrap">
+                        <span className="text-xs bg-cream text-ink px-2 py-1 rounded-full font-montserrat font-medium whitespace-nowrap">
                             {distance}
                         </span>
                     </div>
-                    <h3 className="text-base sm:text-lg font-playfair font-semibold text-[#27548A] leading-tight">{title}</h3>
+                    <h3 className="text-base sm:text-lg font-playfair font-semibold text-brand leading-tight text-balance">{title}</h3>
                 </div>
-                <p className="text-[#183B4E]/80 text-xs sm:text-sm font-montserrat mb-3 sm:mb-4">{description}</p>
+                <p className="text-ink-muted text-xs sm:text-sm font-montserrat mb-3 sm:mb-4 text-pretty">{description}</p>
 
                 {linkUrl && (
                     <Link
                         href={linkUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#27548A] text-sm font-semibold hover:text-[#183B4E] transition-colors duration-300 flex items-center"
+                        className="text-brand text-sm font-semibold hover:text-ink transition-colors duration-200 inline-flex items-center py-2.5 -my-1.5"
+                        aria-label={`Lihat ${title} di Maps`}
                     >
                         Lihat di Maps
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" viewBox="0 0 20 20" fill="currentColor">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                             <path fillRule="evenodd" d="M10.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L12.586 11H5a1 1 0 110-2h7.586l-2.293-2.293a1 1 0 010-1.414z" clipRule="evenodd" />
                         </svg>
                     </Link>
@@ -135,11 +133,11 @@ export default function NearbyAttractions() {
     ];
 
     return (
-        <section id="nearby" className="py-10 sm:py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-[#F5EEDC]">
+        <section id="nearby" className="py-10 sm:py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-cream">
             <div className="max-w-7xl mx-auto">
                 <div className="text-center mb-8 sm:mb-12">
-                    <h2 className="text-3xl sm:text-4xl md:text-6xl font-playfair font-bold text-[#183B4E] mb-3 sm:mb-4">Kawasan Sekitar</h2>
-                    <p className="text-sm sm:text-base text-[#183B4E] font-montserrat max-w-2xl mx-auto font-bold">
+                    <h2 className="text-3xl sm:text-4xl md:text-6xl font-playfair font-bold text-ink mb-3 sm:mb-4">Kawasan Sekitar</h2>
+                    <p className="text-sm sm:text-base text-ink font-montserrat max-w-2xl mx-auto font-bold text-pretty">
                         Jelajahi tempat menarik berhampiran Pokok Sena dan Alor Setar yang boleh dilawati semasa menginap di Tuah Suci Homestay.
                     </p>
                 </div>

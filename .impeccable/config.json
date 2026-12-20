@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-11-14T05:24:59.954Z",
+        "reason": "Claude decided: Arial is the web-safe fallback in the confirmation email HTML (app/lib/notify.ts); email clients do not load the site's web fonts"
+      }
+    ]
+  }
+}
