@@ -18,7 +18,7 @@ export async function buildBookingReport() {
     const bookings = await readAll('id', (after) => {
         const query = db.from('bookings').select(
             'id, guest_name, guest_count, check_in, check_out, total_nights, total_amount, deposit_amount, payment_status, paid_at, balance_status, balance_paid_at, invoice_no, created_at',
-        ).order('id').limit(PAGE_SIZE);
+        ).eq('is_test', false).order('id').limit(PAGE_SIZE);
         return after ? query.gt('id', after) : query;
     });
     const receipts = await readAll('receipt_no', (after) => {

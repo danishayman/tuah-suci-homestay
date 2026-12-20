@@ -11,6 +11,7 @@ CREATE TABLE bookings (
   guest_email TEXT NOT NULL,
   guest_ic TEXT NOT NULL,
   guest_count INTEGER NOT NULL,
+  is_test BOOLEAN NOT NULL DEFAULT FALSE,     -- exclude test stays and their payments from the booking report
   check_in DATE NOT NULL,
   check_out DATE NOT NULL,
   total_nights INTEGER NOT NULL,
