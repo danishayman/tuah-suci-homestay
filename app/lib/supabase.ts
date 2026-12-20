@@ -17,7 +17,7 @@ export function getSupabase(): SupabaseClient {
 }
 
 // Deposit and date hold. 'paid' = deposit paid, dates secured.
-export type PaymentStatus = 'pending' | 'paid' | 'expired' | 'refund_needed';
+export type PaymentStatus = 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_needed';
 export type BalanceStatus = 'unpaid' | 'paid';
 
 // Booking type matching the Supabase schema

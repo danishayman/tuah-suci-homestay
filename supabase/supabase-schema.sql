@@ -16,7 +16,7 @@ CREATE TABLE bookings (
   total_nights INTEGER NOT NULL,
   total_amount INTEGER NOT NULL,              -- full price in cents (RM350 = 35000)
   deposit_amount INTEGER NOT NULL,            -- paid online at booking, in cents; part of total_amount
-  -- Deposit and date hold: pending | paid | expired | refund_needed
+  -- Deposit and date hold: pending | paid | expired | cancelled | refund_needed
   -- 'paid' means the deposit is paid and the dates are secured.
   payment_status TEXT DEFAULT 'pending',
   chip_purchase_id TEXT,                      -- CHIP purchase UUID
@@ -25,7 +25,7 @@ CREATE TABLE bookings (
   pending_expires_at TIMESTAMPTZ,             -- end of the payment hold for pending bookings
   paid_at TIMESTAMPTZ,
   calendar_event_id TEXT,                     -- Google Calendar event created on payment
-  -- Balance (total_amount - deposit_amount), paid online from check-in day: unpaid | paid
+  -- Balance (total_amount - deposit_amount), payable after the deposit: unpaid | paid
   balance_status TEXT NOT NULL DEFAULT 'unpaid',
   balance_chip_purchase_id TEXT,              -- CHIP purchase for the balance
   balance_checkout_url TEXT,

@@ -10,6 +10,11 @@ export type ChipPurchase = {
     purchase?: { total?: number; currency?: string };
 };
 
+export const canCancelPurchase = (status: string) =>
+    ['created', 'sent', 'viewed', 'error', 'blocked', 'overdue'].includes(status);
+
+export const isClosedUnpaidPurchase = (status: string) => status === 'cancelled' || status === 'expired';
+
 function credentials() {
     const secretKey = process.env.CHIP_SECRET_KEY;
     const brandId = process.env.CHIP_BRAND_ID;
@@ -57,11 +62,11 @@ export async function createPurchase(params: {
             client: { email: params.email, full_name: params.fullName },
             purchase: {
                 currency: 'MYR',
+                // Enforce the top-level `due` timestamp at the gateway.
+                due_strict: true,
                 products: [{ name: params.productName, price: params.amountCents, quantity: 1 }],
             },
-            // Refuse payment once the date hold has lapsed, so nobody can pay for released dates.
             due: Math.floor(params.dueAt.getTime() / 1000),
-            due_strict: true,
             success_redirect: params.returnUrl,
             failure_redirect: params.returnUrl,
             cancel_redirect: params.returnUrl,
@@ -75,5 +80,12 @@ export async function getPurchase(purchaseId: string): Promise<ChipPurchase> {
 }
 
 export async function cancelPurchase(id: string) {
-    return chipFetch('/purchases/' + encodeURIComponent(id) + '/cancel/', { method: 'POST' });
+    try {
+        return await chipFetch(`/purchases/${encodeURIComponent(id)}/cancel/`, { method: 'POST' });
+    } catch (error) {
+        // Payment, cancellation or expiry may have won the race at CHIP.
+        const current = await getPurchase(id);
+        if (canCancelPurchase(current.status)) throw error;
+        return current;
+    }
 }

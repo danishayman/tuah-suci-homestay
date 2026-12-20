@@ -1,5 +1,5 @@
 import { getSupabase, Booking, PublicBooking } from './supabase';
-import { createPurchase, getPurchase, ChipPurchase } from './chip';
+import { canCancelPurchase, cancelPurchase, createPurchase, getPurchase, isClosedUnpaidPurchase, ChipPurchase } from './chip';
 import { isBlockedInCalendar, removeHoldEvent, createBookingEvent, markBalancePaidInCalendar } from './calendar';
 import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
 import { issueReceipt, type Receipt } from './receipts';
@@ -73,23 +73,23 @@ async function reload(id: string, fallback: Booking): Promise<Booking> {
  * secret key, so it never trusts data sent by a browser or a callback body.
  * Safe to call repeatedly and concurrently: notifications fire once.
  */
-export async function settleBooking(booking: Booking): Promise<Booking> {
+export async function settleBooking(booking: Booking, cancelHold = false): Promise<Booking> {
     if (booking.payment_status !== 'pending' && booking.payment_status !== 'expired') {
         return booking;
     }
 
-    const purchase = booking.chip_purchase_id ? await getPurchase(booking.chip_purchase_id) : null;
-    if (purchase?.status === 'paid') {
-        return confirmPaid(booking, purchase);
-    }
-
-    // Avoid releasing a stay while the bank is processing a payment.
-    if (purchase && ['pending_charge', 'pending_execute', 'pending_capture'].includes(purchase.status)) {
-        return booking;
-    }
     const holdLapsed =
         !booking.pending_expires_at || new Date(booking.pending_expires_at).getTime() <= Date.now();
-    if (booking.payment_status === 'pending' && (holdLapsed || purchase?.status === 'cancelled' || purchase?.status === 'expired')) {
+    let purchase = booking.chip_purchase_id ? await getPurchase(booking.chip_purchase_id) : null;
+    if (purchase && (cancelHold || holdLapsed || booking.payment_status === 'expired') && canCancelPurchase(purchase.status)) {
+        purchase = await cancelPurchase(purchase.id);
+    }
+    if (purchase?.status === 'paid') return confirmPaid(booking, purchase);
+
+    // A lapsed hold with a payment in flight still reserves the dates. Legacy purchases
+    // can also remain payable after their due time, so wait for CHIP to close them.
+    const closed = purchase ? isClosedUnpaidPurchase(purchase.status) : holdLapsed;
+    if (booking.payment_status === 'pending' && closed) {
         const { data, error } = await getSupabase()
             .from('bookings')
             .update({ payment_status: 'expired', updated_at: new Date().toISOString() })
@@ -109,6 +109,7 @@ async function flagConflict(booking: Booking, purchase: ChipPurchase, now: strin
     const { data, error } = await getSupabase().from('bookings')
         .update({ payment_status: 'refund_needed', paid_at: now, payment_ref: purchase.id, updated_at: now })
         .eq('id', booking.id)
+        .eq('chip_purchase_id', purchase.id)
         .in('payment_status', ['pending', 'expired'])
         .select()
         .maybeSingle();
@@ -121,11 +122,7 @@ async function flagConflict(booking: Booking, purchase: ChipPurchase, now: strin
 
 async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Booking> {
     const db = getSupabase();
-    const paidTotal = purchase.purchase?.total;
-    if (typeof paidTotal === 'number' && paidTotal !== booking.deposit_amount) {
-        console.error(`Booking ${booking.id}: CHIP deposit total ${paidTotal} != expected ${booking.deposit_amount}`);
-        return booking;
-    }
+    assertPaymentAmount(purchase, booking.deposit_amount);
 
     const now = new Date().toISOString();
     // A manual reservation may have been added during checkout.
@@ -143,6 +140,7 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
             updated_at: now,
         })
         .eq('id', booking.id)
+        .eq('chip_purchase_id', purchase.id)
         .in('payment_status', ['pending', 'expired'])
         .select()
         .maybeSingle();
@@ -191,8 +189,13 @@ async function tryIssueReceipt(booking: Booking, kind: 'deposit' | 'balance'): P
 // Balance: paid online any time after the deposit, until check-out day.
 // ---------------------------------------------------------------------------
 
-// CHIP statuses in which a purchase can still be paid.
-const PAYABLE_STATUSES = new Set(['created', 'viewed', 'pending_execute', 'pending_charge']);
+const RETRYABLE_BALANCE_STATUSES = new Set(['created', 'sent', 'viewed', 'error']);
+
+function assertPaymentAmount(purchase: ChipPurchase, expected: number) {
+    if (purchase.purchase?.total !== expected || purchase.purchase.currency !== 'MYR') {
+        throw new Error(`CHIP purchase ${purchase.id} does not match the expected MYR amount`);
+    }
+}
 
 /**
  * Brings the balance in line with what CHIP says, and returns the current row.
@@ -204,19 +207,18 @@ export async function settleBalance(booking: Booking): Promise<Booking> {
     }
     const purchase = await getPurchase(booking.balance_chip_purchase_id);
     if (purchase.status !== 'paid') return booking;
+    return confirmBalancePaid(booking, purchase);
+}
 
-    const paidTotal = purchase.purchase?.total;
-    if (typeof paidTotal === 'number' && paidTotal !== balanceDue(booking)) {
-        console.error(`Booking ${booking.id}: CHIP balance total ${paidTotal} != expected ${balanceDue(booking)}`);
-        return booking;
-    }
-
+async function confirmBalancePaid(booking: Booking, purchase: ChipPurchase): Promise<Booking> {
+    assertPaymentAmount(purchase, balanceDue(booking));
     const now = new Date().toISOString();
     // Conditional update: only one caller moves the balance to 'paid' and notifies.
     const { data, error } = await getSupabase()
         .from('bookings')
         .update({ balance_status: 'paid', balance_paid_at: now, updated_at: now })
         .eq('id', booking.id)
+        .eq('payment_status', 'paid')
         .eq('balance_status', 'unpaid')
         .eq('balance_chip_purchase_id', purchase.id)
         .select()
@@ -242,7 +244,7 @@ export async function settleBalance(booking: Booking): Promise<Booking> {
 
 export type BalancePaymentResult =
     | { ok: true; checkoutUrl: string }
-    | { ok: false; reason: 'not_confirmed' | 'already_paid' | 'too_late' };
+    | { ok: false; reason: 'not_confirmed' | 'already_paid' | 'too_late' | 'processing' };
 
 /**
  * Returns a CHIP checkout link for the balance, reusing the current one while it can
@@ -251,16 +253,27 @@ export type BalancePaymentResult =
 export async function startBalancePayment(booking: Booking): Promise<BalancePaymentResult> {
     if (booking.payment_status !== 'paid') return { ok: false, reason: 'not_confirmed' };
 
-    booking = await settleBalance(booking);
     if (booking.balance_status === 'paid' || balanceDue(booking) <= 0) return { ok: false, reason: 'already_paid' };
-    if (!isBalanceWindowOpen(booking.check_out)) return { ok: false, reason: 'too_late' };
+    const windowOpen = isBalanceWindowOpen(booking.check_out);
 
-    if (booking.balance_chip_purchase_id && booking.balance_checkout_url) {
-        const current = await getPurchase(booking.balance_chip_purchase_id);
-        if (PAYABLE_STATUSES.has(current.status)) {
-            return { ok: true, checkoutUrl: booking.balance_checkout_url };
+    if (booking.balance_chip_purchase_id) {
+        let current = await getPurchase(booking.balance_chip_purchase_id);
+        // Retry a failed card on the same checkout. Close a blocked or overdue link at
+        // CHIP before replacing it. Cancel a legacy link if the payment window is over.
+        if ((!windowOpen && canCancelPurchase(current.status)) || ['blocked', 'overdue'].includes(current.status)) {
+            current = await cancelPurchase(current.id);
         }
+        if (current.status === 'paid') {
+            const updated = await confirmBalancePaid(booking, current);
+            return { ok: false, reason: updated.balance_status === 'paid' ? 'already_paid' : 'processing' };
+        }
+        if (windowOpen && RETRYABLE_BALANCE_STATUSES.has(current.status) && current.checkout_url) {
+            return { ok: true, checkoutUrl: current.checkout_url };
+        }
+        // Only a confirmed closure makes it safe to replace this purchase.
+        if (!isClosedUnpaidPurchase(current.status)) return { ok: false, reason: 'processing' };
     }
+    if (!windowOpen) return { ok: false, reason: 'too_late' };
 
     const purchase = await createPurchase({
         reference: `${booking.id}-baki`,
@@ -284,19 +297,31 @@ export async function startBalancePayment(booking: Booking): Promise<BalancePaym
             updated_at: new Date().toISOString(),
         })
         .eq('id', booking.id)
+        .eq('payment_status', 'paid')
         .eq('balance_status', 'unpaid');
     query = booking.balance_chip_purchase_id
         ? query.eq('balance_chip_purchase_id', booking.balance_chip_purchase_id)
         : query.is('balance_chip_purchase_id', null);
     const { data, error } = await query.select().maybeSingle();
-    if (error) throw error;
-
-    if (!data) {
-        // Another request replaced the purchase first: send the guest to that one.
-        const latest = await reload(booking.id, booking);
+    if (error || !data) {
+        // A failed response can still follow a committed write. Verify the stored id
+        // before closing the unused purchase, and never expose an unlinked checkout.
+        const { data: current, error: reloadError } = await getSupabase()
+            .from('bookings').select('*').eq('id', booking.id).maybeSingle();
+        if (reloadError) throw reloadError;
+        const latest = current as Booking | null;
+        if (latest?.balance_chip_purchase_id !== purchase.id) {
+            const closed = await cancelPurchase(purchase.id);
+            if (!isClosedUnpaidPurchase(closed.status)) {
+                throw new Error(`Booking ${booking.id}: unused balance purchase ${purchase.id} did not close`);
+            }
+        }
+        if (!latest || latest.payment_status !== 'paid') return { ok: false, reason: 'not_confirmed' };
         if (latest.balance_status === 'paid') return { ok: false, reason: 'already_paid' };
-        if (latest.balance_checkout_url) return { ok: true, checkoutUrl: latest.balance_checkout_url };
-        throw new Error(`Booking ${booking.id}: balance purchase lost a race and none is stored`);
+        if (latest.balance_chip_purchase_id !== booking.balance_chip_purchase_id && latest.balance_checkout_url) {
+            return { ok: true, checkoutUrl: latest.balance_checkout_url };
+        }
+        throw error ?? new Error(`Booking ${booking.id}: no new balance purchase was stored`);
     }
     return { ok: true, checkoutUrl: purchase.checkout_url };
 }

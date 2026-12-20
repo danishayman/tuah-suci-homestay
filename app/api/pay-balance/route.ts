@@ -8,6 +8,7 @@ const REFUSALS = {
     not_confirmed: { status: 409, error: 'Tempahan belum sah lagi.' },
     already_paid: { status: 409, error: 'Baki dah dibayar.' },
     too_late: { status: 403, error: 'Dah tak boleh bayar baki online. WhatsApp kami untuk bantuan.' },
+    processing: { status: 409, error: 'Bayaran baki sedang disemak. Semak status dulu sebelum cuba lagi.' },
 } as const;
 
 // Starts (or resumes) the online balance payment. The unguessable booking id is the

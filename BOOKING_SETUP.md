@@ -88,7 +88,7 @@ Telegram and email are each skipped if their variables are missing; the booking 
 1. **Database:** on a new Supabase project, run `supabase/supabase-schema.sql` in the SQL Editor. If the `bookings` table already exists from before the deposit change, run `supabase/migration-deposit.sql` instead (existing bookings are marked fully paid). Row Level Security is on with no policies, so the public key cannot read or edit bookings.
    **Receipts:** if the database existed before invoices and receipts were added, run `supabase/migration-receipts.sql` once, **before deploying** the code that uses it. It gives bookings already paid their invoice and receipt numbers, in the order they were paid, without emailing anyone. It is safe to run again.
 2. **Google Calendar:** in Google Calendar > Settings > your homestay calendar > "Share with specific people", change the service account (`GOOGLE_CLIENT_EMAIL`) to **Make changes to events**. With read-only access the booking is still confirmed, but the Telegram message will warn that the calendar was not updated.
-3. **CHIP:** test with the test secret key first, then switch `CHIP_SECRET_KEY` to the live key.
+3. **CHIP:** finish or cancel existing test checkouts in CHIP before switching keys. For confirmed test stays, set `payment_status` to `cancelled` and remove their date blocks from Google Calendar. Keep their payment records and receipts. Verify the live key and Brand ID in Vercel Production, then redeploy. Keep Preview and local development on the test key.
 
 ## Testing locally
 
@@ -104,4 +104,4 @@ curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/che
 
 - **A guest who has not paid the balance:** do not hand over the keys. The morning Telegram list shows their phone number. After check-out day the online button closes and their page asks them to contact you on WhatsApp.
 - **`refund_needed` bookings:** if a payment lands after the hold ended and someone else has taken the dates, you get a Telegram alert and the booking is marked `refund_needed`. Refund it from the CHIP portal.
-- **Cancellations** are not automated. The deposit is non-refundable (the booking page says so), so normally there is nothing to refund. To free the dates, set the booking's `payment_status` to `expired` in Supabase, and delete the calendar event.
+- **Confirmed-stay cancellations** are handled by the host. If a balance checkout exists, reconcile or close it with CHIP first. Set the booking's `payment_status` to `cancelled` in Supabase, then remove the corresponding calendar block. Keep the payment and receipt records and apply the refund policy to any amounts already paid.

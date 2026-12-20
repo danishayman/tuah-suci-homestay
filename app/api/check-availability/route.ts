@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { findActiveBookings } from '@/app/lib/bookings';
 import { isBlockedInCalendar } from '@/app/lib/calendar';
-
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+import { parseIsoDate } from '@/app/lib/dateFormat';
 
 export async function GET(request: Request) {
     try {
@@ -10,9 +9,9 @@ export async function GET(request: Request) {
         const checkIn = searchParams.get('checkIn');
         const checkOut = searchParams.get('checkOut');
 
-        if (!checkIn || !checkOut || !DATE_PATTERN.test(checkIn) || !DATE_PATTERN.test(checkOut)) {
+        if (!checkIn || !checkOut || parseIsoDate(checkIn) === null || parseIsoDate(checkOut) === null || checkIn >= checkOut) {
             return NextResponse.json(
-                { error: 'checkIn and checkOut are required (yyyy-MM-dd)' },
+                { error: 'Use valid yyyy-MM-dd dates with checkOut after checkIn' },
                 { status: 400 }
             );
         }

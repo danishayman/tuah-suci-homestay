@@ -26,6 +26,7 @@ type View =
     | 'processing'
     | 'unpaid'
     | 'expired'
+    | 'cancelled'
     | 'refund'
     | 'notfound'
     | 'error';
@@ -69,6 +70,11 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
     expired: {
         title: 'Tempahan sementara dah tamat',
         message: 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.',
+        tone: 'bg-danger',
+    },
+    cancelled: {
+        title: 'Tempahan dah dibatalkan',
+        message: 'Kalau ada soalan tentang tempahan ni, WhatsApp kami ya.',
         tone: 'bg-danger',
     },
     refund: {
@@ -175,6 +181,7 @@ function BookingStatusContent() {
     }
     else if (booking.payment_status === 'pending') view = pollsLeft > 0 ? 'processing' : 'unpaid';
     else if (booking.payment_status === 'refund_needed') view = 'refund';
+    else if (booking.payment_status === 'cancelled') view = 'cancelled';
     else view = 'expired';
 
     if (view === 'loading') return <Spinner />;
@@ -359,7 +366,7 @@ function BookingStatusContent() {
                         </Link>
                     )}
 
-                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'notfound' || view === 'error') && (
+                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'notfound' || view === 'error') && (
                         <a
                             href={`https://wa.me/60175240056?text=${encodeURIComponent(whatsappText)}`}
                             target="_blank"

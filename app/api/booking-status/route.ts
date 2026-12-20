@@ -1,6 +1,5 @@
 import { cookies } from 'next/headers';
 import { HOLD_COOKIE } from '@/app/lib/hold';
-import { cancelPurchase, getPurchase } from '@/app/lib/chip';
 import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/bookings';
@@ -89,15 +88,7 @@ export async function POST(request: Request) {
         const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
         if (error) throw error;
         if (!data) return NextResponse.json(null, { status: 404 });
-        const booking = data as Booking;
-        if (booking.payment_status === 'pending' && booking.chip_purchase_id) {
-            const current = await getPurchase(booking.chip_purchase_id);
-            if (['created', 'viewed', 'error'].includes(current.status)) {
-                const purchase = await cancelPurchase(booking.chip_purchase_id);
-                if (purchase.status !== 'cancelled') return NextResponse.json(null, { status: 409 });
-            }
-        }
-        const result = await settleBooking(booking);
+        const result = await settleBooking(data as Booking, true);
         if (result.payment_status !== 'expired') return NextResponse.json(null, { status: 409 });
         const response = NextResponse.json({ cancelled: true });
         if ((await cookies()).get(HOLD_COOKIE)?.value === id) response.cookies.delete({ name: HOLD_COOKIE, path: '/api' });

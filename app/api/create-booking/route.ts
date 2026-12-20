@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { HOLD_COOKIE, HOLD_MINUTES } from '@/app/lib/hold';
 import { after, NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
-import { createPurchase } from '@/app/lib/chip';
+import { cancelPurchase, createPurchase, isClosedUnpaidPurchase } from '@/app/lib/chip';
 import { addHoldEvent, isBlockedInCalendar } from '@/app/lib/calendar';
 import {
     chipCallbackUrl,
@@ -14,17 +14,9 @@ import {
     PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
 import { MAX_GUESTS, todayInMalaysia } from '@/app/lib/pricing';
-import { formatDate } from '@/app/lib/dateFormat';
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+import { formatDate, parseIsoDate } from '@/app/lib/dateFormat';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
-
-function parseDate(value: unknown): number | null {
-    if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return null;
-    const time = Date.parse(`${value}T00:00:00Z`);
-    // Reject impossible dates such as 2026-02-31, which Date.parse rolls over.
-    return Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== value ? null : time;
-}
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -56,8 +48,8 @@ export async function POST(request: Request) {
             return fail(`Masukkan bilangan tetamu dari 1 hingga ${MAX_GUESTS}.`, 400);
         }
 
-        const checkInTime = parseDate(checkIn);
-        const checkOutTime = parseDate(checkOut);
+        const checkInTime = parseIsoDate(checkIn);
+        const checkOutTime = parseIsoDate(checkOut);
         if (checkInTime === null || checkOutTime === null) {
             return fail('Semak semula tarikh pilihan.', 400);
         }
@@ -143,14 +135,20 @@ export async function POST(request: Request) {
             return fail('Tak dapat mulakan bayaran. Cuba lagi.', 500);
         }
 
-        const { error: linkError } = await db
+        const { data: linked, error: linkError } = await db
             .from('bookings')
             .update({ chip_purchase_id: purchase.id, checkout_url: purchase.checkout_url })
-            .eq('id', booking.id);
-        if (linkError) {
+            .eq('id', booking.id)
+            .eq('payment_status', 'pending')
+            .select('id')
+            .maybeSingle();
+        if (linkError || !linked) {
             // Without the purchase id we could never confirm the payment, so do not send the guest to pay.
             console.error('Error linking CHIP purchase:', linkError);
-            await db.from('bookings').delete().eq('id', booking.id);
+            const closed = await cancelPurchase(purchase.id);
+            if (isClosedUnpaidPurchase(closed.status)) {
+                await db.from('bookings').delete().eq('id', booking.id).eq('payment_status', 'pending');
+            }
             return fail('Tempahan tak berjaya. Cuba lagi ya.', 500);
         }
 
