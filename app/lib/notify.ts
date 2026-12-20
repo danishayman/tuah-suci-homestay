@@ -1,6 +1,7 @@
 import type { Booking } from './supabase';
 import type { Receipt } from './documents';
 import { balanceDue } from './pricing';
+import { formatDate } from './dateFormat';
 import { statusUrl } from './site';
 import { BUSINESS, whatsAppUrl } from './business';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
@@ -91,7 +92,7 @@ function confirmationWhatsApp(booking: Booking): string {
     return [
         `Salam ${booking.guest_name}, terima kasih sebab book Tuah Suci Homestay!`,
         '',
-        `Booking ${booking.check_in} sampai ${booking.check_out} (${booking.total_nights} malam) dah confirm. Deposit ${money(booking.deposit_amount)} dah masuk.`,
+        `Booking ${formatDate(booking.check_in)} sampai ${formatDate(booking.check_out)} (${booking.total_nights} malam) dah confirm. Deposit ${money(booking.deposit_amount)} dah masuk.`,
         ...(balance > 0
             ? [
                   '',
@@ -132,8 +133,8 @@ function bookingLines(booking: Booking): string[] {
         `IC (4 akhir): ${escapeHtml(icLastFour(booking))}`,
         `Telefon: ${escapeHtml(booking.guest_phone)}`,
         `Email: ${escapeHtml(booking.guest_email)}`,
-        `Check-in: ${booking.check_in}`,
-        `Check-out: ${booking.check_out}`,
+        `Check-in: ${formatDate(booking.check_in)}`,
+        `Check-out: ${formatDate(booking.check_out)}`,
         `Malam: ${booking.total_nights}`,
         `Tetamu: ${booking.guest_count}`,
         `Total: ${money(booking.total_amount)}`,
@@ -180,8 +181,8 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     const balance = balanceDue(booking);
     const rows: [string, string][] = [
         ['Name', booking.guest_name],
-        ['Check-in', booking.check_in],
-        ['Check-out', booking.check_out],
+        ['Check-in', formatDate(booking.check_in)],
+        ['Check-out', formatDate(booking.check_out)],
         ['Nights', String(booking.total_nights)],
         ['Guests', String(booking.guest_count)],
         ['Total', money(booking.total_amount)],
@@ -191,14 +192,14 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     return sendEmail({
         to: booking.guest_email,
         bcc: process.env.OWNER_EMAIL || undefined,
-        subject: `Booking confirmed - Tuah Suci Homestay (${booking.check_in})`,
+        subject: `Booking confirmed - Tuah Suci Homestay (${formatDate(booking.check_in)})`,
         html: `<div lang="en" style="font-family:Arial,sans-serif;color:#183B4E">
 <h2>Your booking is confirmed</h2>
 <p>Thank you for booking Tuah Suci Homestay. We have received your deposit and your dates are secured. Your receipt and invoice will follow in a separate email.</p>
 ${detailsTable(rows)}
 ${
     balance > 0
-        ? `<p>The <strong>balance of ${money(balance)}</strong> is due before you collect the keys on check-in day (<strong>${booking.check_in}</strong>). You can pay it now if you like, or on check-in day. Paying early is optional.</p>
+        ? `<p>The <strong>balance of ${money(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDate(booking.check_in)}</strong>). You can pay it now if you like, or on check-in day. Paying early is optional.</p>
 ${payButton(booking, `Pay balance ${money(balance)} (optional)`)}`
         : payButton(booking, 'View my booking')
 }
@@ -229,7 +230,7 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             '',
             ...bookingLines(booking),
             '',
-            ...(balance > 0 ? [`Baki ${money(balance)} tetamu boleh bayar online bila-bila masa, paling lewat masa check-in (${booking.check_in}).`] : []),
+            ...(balance > 0 ? [`Baki ${money(balance)} tetamu boleh bayar online bila-bila masa, paling lewat masa check-in (${formatDate(booking.check_in)}).`] : []),
             calendarUpdated
                 ? '📅 Kalendar dah update.'
                 : '⚠️ Kalendar TAK UPDATE - tolong tanda tarikh ni sendiri.',
@@ -269,8 +270,8 @@ export async function sendBalanceReminder(booking: Booking): Promise<boolean> {
 ${payButton(booking, `Bayar baki ${money(balance)}`)}
 ${detailsTable([
     ['Nama', booking.guest_name],
-    ['Check-in', booking.check_in],
-    ['Check-out', booking.check_out],
+    ['Check-in', formatDate(booking.check_in)],
+    ['Check-out', formatDate(booking.check_out)],
     ['Baki', money(balance)],
 ])}
 ${CONTACT_HTML}
@@ -292,7 +293,7 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
     );
     await sendTelegram(
         [
-            `🔑 Check-in hari ni (${date}): ${bookings.length}`,
+            `🔑 Check-in hari ni (${formatDate(date)}): ${bookings.length}`,
             '',
             ...lines,
             '',

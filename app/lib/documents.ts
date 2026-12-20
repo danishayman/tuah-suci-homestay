@@ -1,6 +1,7 @@
 // Invoices and receipts as plain data. The email, the printable page and the PDF all
 // render a DocumentView, so the three always show the same figures. No database here.
 import type { Booking } from './supabase';
+import { formatDate } from './dateFormat';
 
 export type ReceiptKind = 'deposit' | 'balance';
 
@@ -46,13 +47,8 @@ export type DocumentView = {
 // the browser and the PDF all print exactly the same text.
 // ---------------------------------------------------------------------------
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** 2027-01-12 -> 12 Jan 2027 */
-export function formatDay(ymd: string): string {
-    const [year, month, day] = ymd.slice(0, 10).split('-').map(Number);
-    return `${day} ${MONTHS[month - 1]} ${year}`;
-}
+/** 2027-01-12 -> 12-01-2027 */
+export const formatDay = formatDate;
 
 function malaysiaParts(iso: string) {
     const parts = new Intl.DateTimeFormat('en-CA', {
@@ -68,10 +64,10 @@ function malaysiaParts(iso: string) {
     return { ymd: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }
 
-/** A timestamp as the date in Malaysia: 12 Jan 2027 */
+/** A timestamp as the date in Malaysia: 12-01-2027 */
 export const formatPaidDay = (iso: string) => formatDay(malaysiaParts(iso).ymd);
 
-/** A timestamp in Malaysia time: 12 Jan 2027, 15:04 */
+/** A timestamp in Malaysia time: 12-01-2027, 15:04 */
 export function formatDateTime(iso: string): string {
     const { ymd, time } = malaysiaParts(iso);
     return `${formatDay(ymd)}, ${time}`;

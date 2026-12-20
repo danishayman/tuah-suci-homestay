@@ -599,7 +599,7 @@ export default function BookingPage() {
                                             <button
                                                 type="button"
                                                 id={`check-${field}`}
-                                                aria-label={`Check-${field}, ${date ? format(date, 'dd/MM/yyyy') : 'pilih tarikh'}`}
+                                                aria-label={`Check-${field}, ${date ? format(date, 'dd-MM-yyyy') : 'pilih tarikh'}`}
                                                 aria-haspopup="dialog"
                                                 aria-controls={editing === field ? "date-picker" : undefined}
                                                 aria-expanded={editing === field}
@@ -607,7 +607,7 @@ export default function BookingPage() {
                                                 onClick={() => editDate(field)}
                                                 className={`${inputClass(false)} flex items-center justify-between aria-expanded:border-brand aria-expanded:bg-wall disabled:opacity-60`}
                                             >
-                                                {date ? format(date, 'dd/MM/yyyy') : 'dd/mm/yyyy'}
+                                                {date ? format(date, 'dd-MM-yyyy') : 'dd-mm-yyyy'}
                                                 <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                                     <rect x="3" y="5" width="18" height="16" rx="2" />
                                                     <path d="M7 3v4m10-4v4M3 11h18" />
@@ -685,14 +685,14 @@ export default function BookingPage() {
                             <div className="flex items-center gap-6 font-montserrat text-sm">
                                 <div>
                                     <span className="text-ink-muted block text-xs">Check-in</span>
-                                    <span className="font-semibold text-ink">{selectedCheckIn ? format(selectedCheckIn, 'd MMM yyyy', { locale: ms }) : '-'}</span>
+                                    <span className="font-semibold text-ink">{selectedCheckIn ? format(selectedCheckIn, 'dd-MM-yyyy') : '-'}</span>
                                 </div>
                                 <svg className="w-4 h-4 text-ink/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                                 </svg>
                                 <div>
                                     <span className="text-ink-muted block text-xs">Check-out</span>
-                                    <span className="font-semibold text-ink">{selectedCheckOut ? format(selectedCheckOut, 'd MMM yyyy', { locale: ms }) : '-'}</span>
+                                    <span className="font-semibold text-ink">{selectedCheckOut ? format(selectedCheckOut, 'dd-MM-yyyy') : '-'}</span>
                                 </div>
                             </div>
                             <div className="font-playfair font-bold text-xl text-ink">
@@ -813,11 +813,11 @@ export default function BookingPage() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-cream rounded-lg p-4">
                                         <span className="text-xs text-ink-muted font-montserrat block mb-1">Check-in</span>
-                                        <span className="font-semibold text-ink font-montserrat">{selectedCheckIn ? format(selectedCheckIn, 'd MMM yyyy', { locale: ms }) : '-'}</span>
+                                        <span className="font-semibold text-ink font-montserrat">{selectedCheckIn ? format(selectedCheckIn, 'dd-MM-yyyy') : '-'}</span>
                                     </div>
                                     <div className="bg-cream rounded-lg p-4">
                                         <span className="text-xs text-ink-muted font-montserrat block mb-1">Check-out</span>
-                                        <span className="font-semibold text-ink font-montserrat">{selectedCheckOut ? format(selectedCheckOut, 'd MMM yyyy', { locale: ms }) : '-'}</span>
+                                        <span className="font-semibold text-ink font-montserrat">{selectedCheckOut ? format(selectedCheckOut, 'dd-MM-yyyy') : '-'}</span>
                                     </div>
                                 </div>
 

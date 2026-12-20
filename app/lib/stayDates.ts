@@ -1,6 +1,7 @@
 // Date helpers for the homepage booking box. Dates are plain yyyy-MM-dd strings in Malaysia time.
 import { addDays, format, parseISO } from 'date-fns';
 import { ms } from 'date-fns/locale';
+import { formatDate } from './dateFormat';
 
 export const addDaysIso = (iso: string, days: number) => format(addDays(parseISO(iso), days), 'yyyy-MM-dd');
 
@@ -8,8 +9,8 @@ export const SHORT_DAYS = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
 
 export const dayShort = (iso: string) => SHORT_DAYS[parseISO(iso).getDay()];
 export const dayNumber = (iso: string) => String(parseISO(iso).getDate());
-/** "25 Dis" */
-export const shortDate = (iso: string) => format(parseISO(iso), 'd MMM', { locale: ms });
+/** "25-12-2026" */
+export const shortDate = formatDate;
 /** "Jumaat, 25 Disember" */
 export const longDate = (iso: string) => format(parseISO(iso), 'EEEE, d MMMM', { locale: ms });
 

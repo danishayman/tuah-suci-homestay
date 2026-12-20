@@ -4,6 +4,7 @@ import { isBlockedInCalendar, removeHoldEvent, createBookingEvent, markBalancePa
 import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
 import { issueReceipt, type Receipt } from './receipts';
 import { balanceDue, isBalanceWindowOpen } from './pricing';
+import { formatDate } from './dateFormat';
 import { chipCallbackUrl, statusUrl } from './site';
 
 export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
@@ -265,7 +266,7 @@ export async function startBalancePayment(booking: Booking): Promise<BalancePaym
         reference: `${booking.id}-baki`,
         email: booking.guest_email,
         fullName: booking.guest_name,
-        productName: `Tuah Suci Homestay - baki ${booking.total_nights} malam (${booking.check_in} sampai ${booking.check_out})`,
+        productName: `Tuah Suci Homestay - baki ${booking.total_nights} malam (${formatDate(booking.check_in)} sampai ${formatDate(booking.check_out)})`,
         amountCents: balanceDue(booking),
         // Payable until the end of check-out day, Malaysia time.
         dueAt: new Date(`${booking.check_out}T23:59:59+08:00`),

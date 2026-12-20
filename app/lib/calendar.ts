@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { google } from 'googleapis';
 import type { Booking } from './supabase';
+import { formatDateTime } from './documents';
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -145,9 +146,7 @@ function holdEventId(id: string) {
 
 export async function addHoldEvent(booking: Booking) {
     if (!booking.pending_expires_at) return;
-    const until = new Intl.DateTimeFormat('en-GB', {
-        timeZone: TIME_ZONE, dateStyle: 'medium', timeStyle: 'short',
-    }).format(new Date(booking.pending_expires_at));
+    const until = formatDateTime(booking.pending_expires_at);
     try {
         await calendarClient().events.insert({
             calendarId: process.env.GOOGLE_CALENDAR_ID,

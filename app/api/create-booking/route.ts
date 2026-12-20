@@ -14,6 +14,7 @@ import {
     PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
 import { MAX_GUESTS, todayInMalaysia } from '@/app/lib/pricing';
+import { formatDate } from '@/app/lib/dateFormat';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAKEN_MESSAGE = 'Tarikh ini sudah ditempah. Sila pilih tarikh lain.';
@@ -130,7 +131,7 @@ export async function POST(request: Request) {
                 reference: booking.id,
                 email: guestEmail,
                 fullName: guestName,
-                productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${checkIn} sampai ${checkOut})`,
+                productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${formatDate(checkIn)} sampai ${formatDate(checkOut)})`,
                 amountCents: depositCents,
                 dueAt: holdExpiresAt,
                 returnUrl: statusUrl(booking.id),
