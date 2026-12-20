@@ -128,10 +128,22 @@ async function sendEmail(message: { to: string; bcc?: string; subject: string; h
     }
 }
 
+/**
+ * The last 4 characters of the guest's IC (or passport) number, for checking their card
+ * at key handover. Only this part is ever sent anywhere; the full number stays in the
+ * database. Separators are ignored so "900101-14-1234" and "900101141234" agree.
+ */
+function icLastFour(booking: Booking): string {
+    const chars = (booking.guest_ic || '').replace(/[^0-9a-z]/gi, '').toUpperCase();
+    // A number this short would be shown whole, so show nothing instead.
+    return chars.length > 4 ? chars.slice(-4) : '-';
+}
+
 /** Booking details for the owner's Telegram messages, HTML-escaped. */
 function bookingLines(booking: Booking): string[] {
     return [
         `Nama: ${escapeHtml(booking.guest_name)}`,
+        `IC (4 akhir): ${escapeHtml(icLastFour(booking))}`,
         `Telefon: ${escapeHtml(booking.guest_phone)}`,
         `Emel: ${escapeHtml(booking.guest_email)}`,
         `Daftar masuk: ${booking.check_in}`,
@@ -252,9 +264,9 @@ ${CONTACT}
 export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
     const lines = bookings.map((b) =>
         b.balance_status === 'paid'
-            ? `✅ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - LUNAS`
+            ? `✅ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - LUNAS`
             : [
-                  `⏳ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - baki ${money(balanceDue(b))} belum dibayar - ${escapeHtml(b.guest_phone)}`,
+                  `⏳ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - baki ${money(balanceDue(b))} belum dibayar - ${escapeHtml(b.guest_phone)}`,
                   `   Pautan bayaran: ${statusUrl(b.id)}`,
                   `   ${whatsAppLine(b, `Hantar pautan bayaran kepada ${b.guest_name} di WhatsApp`, balanceWhatsApp(b))}`,
                   '',
@@ -266,7 +278,7 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
             '',
             ...lines,
             '',
-            'Serahkan kunci selepas baki dibayar. Anda akan menerima mesej apabila baki dibayar.',
+            'Serahkan kunci selepas baki dibayar, dan semak nama serta 4 digit akhir pada kad IC tetamu. Anda akan menerima mesej apabila baki dibayar.',
         ].join('\n')
     );
 }
