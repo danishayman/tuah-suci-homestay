@@ -15,7 +15,7 @@ import {
 import { todayInMalaysia } from '@/app/lib/pricing';
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TAKEN_MESSAGE = 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.';
+const TAKEN_MESSAGE = 'Alamak, tarikh ni dah ada orang book. Cuba pilih tarikh lain ya.';
 
 function parseDate(value: unknown): number | null {
     if (typeof value !== 'string' || !DATE_PATTERN.test(value)) return null;
@@ -38,38 +38,38 @@ export async function POST(request: Request) {
         const checkOut: string = body.checkOut;
 
         if (!guestName || !guestPhone || !guestEmail || !guestIc || !checkIn || !checkOut) {
-            return fail('Semua maklumat diperlukan', 400);
+            return fail('Isi semua info dulu ya', 400);
         }
         if (guestName.length > 100 || guestIc.length > 20 || guestEmail.length > 254) {
-            return fail('Maklumat yang dimasukkan terlalu panjang', 400);
+            return fail('Info yang diisi terlalu panjang', 400);
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
-            return fail('Alamat emel tidak sah', 400);
+            return fail('Email ni macam tak betul', 400);
         }
         const phoneDigits = guestPhone.replace(/\D/g, '').length;
         if (guestPhone.length > 20 || phoneDigits < 9 || phoneDigits > 15) {
-            return fail('Nombor telefon tidak sah', 400);
+            return fail('Nombor telefon ni macam tak betul', 400);
         }
         if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 12) {
-            return fail('Bilangan tetamu tidak sah', 400);
+            return fail('Bilangan tetamu tak betul', 400);
         }
 
         const checkInTime = parseDate(checkIn);
         const checkOutTime = parseDate(checkOut);
         if (checkInTime === null || checkOutTime === null) {
-            return fail('Tarikh tidak sah', 400);
+            return fail('Tarikh tak betul', 400);
         }
         if (checkOutTime <= checkInTime) {
-            return fail('Tarikh daftar keluar mestilah selepas tarikh daftar masuk', 400);
+            return fail('Tarikh check-out kena lepas tarikh check-in', 400);
         }
         if (checkIn < todayInMalaysia()) {
-            return fail('Tarikh daftar masuk telah berlalu', 400);
+            return fail('Tarikh check-in dah lepas', 400);
         }
 
         // The price is always computed here, never taken from the browser.
         const totalNights = Math.round((checkOutTime - checkInTime) / DAY_MS);
         if (totalNights > MAX_NIGHTS) {
-            return fail(`Tempahan maksimum ialah ${MAX_NIGHTS} malam`, 400);
+            return fail(`Paling lama boleh book ${MAX_NIGHTS} malam je`, 400);
         }
         const totalAmountCents = totalNights * PRICE_PER_NIGHT_CENTS;
         // Only the deposit is charged now; the balance is paid online from check-in day.
@@ -110,7 +110,7 @@ export async function POST(request: Request) {
             // 23P01: the database constraint caught a simultaneous booking for the same dates.
             if (insertError.code === '23P01') return fail(TAKEN_MESSAGE, 409);
             console.error('Error inserting booking:', insertError);
-            return fail('Gagal membuat tempahan', 500);
+            return fail('Booking tak berjaya. Cuba lagi ya.', 500);
         }
         const booking = data as Booking;
 
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
                 reference: booking.id,
                 email: guestEmail,
                 fullName: guestName,
-                productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${checkIn} hingga ${checkOut})`,
+                productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${checkIn} sampai ${checkOut})`,
                 amountCents: depositCents,
                 dueAt: holdExpiresAt,
                 returnUrl: statusUrl(booking.id),
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
         } catch (chipError) {
             console.error('CHIP error:', chipError);
             await db.from('bookings').delete().eq('id', booking.id);
-            return fail('Gagal membuat bil pembayaran. Sila cuba lagi.', 500);
+            return fail('Bil payment tak dapat dibuat. Cuba lagi ya.', 500);
         }
 
         const { error: linkError } = await db
@@ -140,7 +140,7 @@ export async function POST(request: Request) {
             // Without the purchase id we could never confirm the payment, so do not send the guest to pay.
             console.error('Error linking CHIP purchase:', linkError);
             await db.from('bookings').delete().eq('id', booking.id);
-            return fail('Gagal membuat tempahan', 500);
+            return fail('Booking tak berjaya. Cuba lagi ya.', 500);
         }
 
         return NextResponse.json({
@@ -152,6 +152,6 @@ export async function POST(request: Request) {
         });
     } catch (error) {
         console.error('Error creating booking:', error);
-        return fail('Ralat dalaman pelayan', 500);
+        return fail('Ada masalah kat server kami. Cuba lagi sekejap lagi.', 500);
     }
 }

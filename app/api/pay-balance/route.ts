@@ -5,10 +5,10 @@ import { startBalancePayment } from '@/app/lib/bookings';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REFUSALS = {
-    not_confirmed: { status: 409, error: 'Tempahan ini belum disahkan.' },
-    already_paid: { status: 409, error: 'Baki tempahan ini telah dibayar.' },
-    too_early: { status: 403, error: 'Pembayaran baki dibuka pada hari daftar masuk.' },
-    too_late: { status: 403, error: 'Tempoh pembayaran baki telah tamat. Sila hubungi kami di WhatsApp.' },
+    not_confirmed: { status: 409, error: 'Booking ni belum confirm lagi.' },
+    already_paid: { status: 409, error: 'Baki booking ni dah dibayar.' },
+    too_early: { status: 403, error: 'Baki boleh bayar mula hari check-in.' },
+    too_late: { status: 403, error: 'Masa untuk bayar baki online dah tamat. WhatsApp kami ya.' },
 } as const;
 
 // Starts (or resumes) the online balance payment. The unguessable booking id is the
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 
         const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
         if (error) throw error;
-        if (!data) return NextResponse.json({ error: 'Tempahan tidak dijumpai.' }, { status: 404 });
+        if (!data) return NextResponse.json({ error: 'Booking tak jumpa.' }, { status: 404 });
 
         const result = await startBalancePayment(data as Booking);
         if (!result.ok) {
@@ -33,6 +33,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ paymentUrl: result.checkoutUrl });
     } catch (error) {
         console.error('Error starting balance payment:', error);
-        return NextResponse.json({ error: 'Gagal memulakan pembayaran baki. Sila cuba lagi.' }, { status: 500 });
+        return NextResponse.json({ error: 'Bayaran baki tak dapat start. Cuba lagi ya.' }, { status: 500 });
     }
 }

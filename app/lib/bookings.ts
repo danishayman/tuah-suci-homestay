@@ -253,7 +253,7 @@ export async function startBalancePayment(booking: Booking): Promise<BalancePaym
         reference: `${booking.id}-baki`,
         email: booking.guest_email,
         fullName: booking.guest_name,
-        productName: `Tuah Suci Homestay - baki ${booking.total_nights} malam (${booking.check_in} hingga ${booking.check_out})`,
+        productName: `Tuah Suci Homestay - baki ${booking.total_nights} malam (${booking.check_in} sampai ${booking.check_out})`,
         amountCents: balanceDue(booking),
         // Payable until the end of check-out day, Malaysia time.
         dueAt: new Date(`${booking.check_out}T23:59:59+08:00`),

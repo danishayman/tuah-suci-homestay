@@ -126,7 +126,7 @@ export default function BookingBox() {
                     {nights.map((night) => {
                         const taken = booked?.has(night) ?? false;
                         const chosen = inRange(night);
-                        const state = !booked ? "sedang dimuatkan" : taken ? "dah booked" : chosen ? "dipilih" : "kosong";
+                        const state = !booked ? "sedang dimuatkan" : taken ? "Booked" : chosen ? "dipilih" : "kosong";
                         return (
                             <li key={night}>
                                 <button
@@ -157,7 +157,7 @@ export default function BookingBox() {
             {!failed && (
                 <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-muted" aria-hidden="true">
                     <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border-[1.5px] border-field" />Kosong</span>
-                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-[#E9EDEF]" />Dah booked</span>
+                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-[#E9EDEF]" />Booked</span>
                     <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-brand" />Pilihan anda</span>
                 </div>
             )}

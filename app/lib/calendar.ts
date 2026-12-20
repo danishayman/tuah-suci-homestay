@@ -69,11 +69,15 @@ export async function isBlockedInCalendar(checkIn: string, checkOut: string): Pr
     });
 }
 
+const FULL_PAID = ' - FULL PAID';
+// Events made before the wording changed end with this instead.
+const OLD_FULL_PAID = ' - LUNAS';
+
 function balanceLine(booking: Booking): string {
     const balance = (booking.total_amount - booking.deposit_amount) / 100;
     return booking.balance_status === 'paid'
-        ? `Baki: RM${balance.toFixed(2)} (DIBAYAR)`
-        : `Baki: RM${balance.toFixed(2)} (belum dibayar - dibayar pada hari daftar masuk)`;
+        ? `Baki: RM${balance.toFixed(2)} (dah bayar)`
+        : `Baki: RM${balance.toFixed(2)} (belum bayar - bayar masa check-in)`;
 }
 
 /** Adds the paid booking to the calendar as an all-day event. Returns the event id. */
@@ -88,17 +92,17 @@ export async function createBookingEvent(booking: Booking): Promise<string> {
             calendarId,
             requestBody: {
                 id: eventId,
-                summary: `TEMPAHAN - ${booking.guest_name} (${booking.guest_count} org)`,
+                summary: `BOOKED - ${booking.guest_name} (${booking.guest_count} pax)`,
                 description: [
                     `Nama: ${booking.guest_name}`,
-                    `Telefon: ${booking.guest_phone}`,
-                    `Emel: ${booking.guest_email}`,
-                    `Tetamu: ${booking.guest_count}`,
+                    `Phone: ${booking.guest_phone}`,
+                    `Email: ${booking.guest_email}`,
+                    `Pax: ${booking.guest_count}`,
                     `Malam: ${booking.total_nights}`,
-                    `Jumlah: RM${(booking.total_amount / 100).toFixed(2)}`,
-                    `Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (dibayar)`,
+                    `Total: RM${(booking.total_amount / 100).toFixed(2)}`,
+                    `Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (dah bayar)`,
                     balanceLine(booking),
-                    `ID Tempahan: ${booking.id}`,
+                    `Booking ID: ${booking.id}`,
                 ].join('\n'),
                 // All-day events use an exclusive end date, so checkout day stays free.
                 start: { date: booking.check_in },
@@ -123,11 +127,12 @@ export async function markBalancePaidInCalendar(booking: Booking): Promise<void>
         .filter((line) => !line.startsWith('Baki:'))
         .concat(balanceLine(booking))
         .join('\n');
-    // Keep "TEMPAHAN" in the title: it is what makes the event block dates.
-    const summary = event.summary || `TEMPAHAN - ${booking.guest_name}`;
+    // Keep "BOOKED" (or "TEMPAHAN" on older events) in the title: it is what makes the event block dates.
+    const summary = event.summary || `BOOKED - ${booking.guest_name}`;
+    const alreadyMarked = summary.endsWith(FULL_PAID) || summary.endsWith(OLD_FULL_PAID);
     await calendar.events.patch({
         calendarId,
         eventId: booking.calendar_event_id,
-        requestBody: { summary: summary.endsWith(' - LUNAS') ? summary : `${summary} - LUNAS`, description },
+        requestBody: { summary: alreadyMarked ? summary : `${summary}${FULL_PAID}`, description },
     });
 }

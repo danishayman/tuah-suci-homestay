@@ -81,29 +81,29 @@ function whatsAppLine(booking: Booking, label: string, message: string): string 
     const link = whatsAppLink(booking.guest_phone, message);
     const send = link
         ? `📲 <a href="${escapeHtml(link)}">${escapeHtml(label)}</a>`
-        : `⚠️ Nombor telefon ${escapeHtml(booking.guest_phone)} tidak sah untuk WhatsApp - salin mesej di bawah dan hantar secara manual.`;
-    return `${send}\n📋 Mesej untuk tetamu (tekan untuk salin):\n<pre>${escapeHtml(message)}</pre>`;
+        : `⚠️ Nombor ${escapeHtml(booking.guest_phone)} tak boleh guna untuk WhatsApp - copy mesej bawah ni dan hantar sendiri.`;
+    return `${send}\n📋 Mesej untuk tetamu (tekan untuk copy):\n<pre>${escapeHtml(message)}</pre>`;
 }
 
 function confirmationWhatsApp(booking: Booking): string {
     const balance = balanceDue(booking);
     return [
-        `Salam ${booking.guest_name}, terima kasih kerana menempah Tuah Suci Homestay.`,
+        `Salam ${booking.guest_name}, terima kasih sebab book Tuah Suci Homestay!`,
         '',
-        `Tempahan anda pada ${booking.check_in} hingga ${booking.check_out} (${booking.total_nights} malam) telah disahkan. Deposit ${money(booking.deposit_amount)} telah diterima.`,
+        `Booking ${booking.check_in} sampai ${booking.check_out} (${booking.total_nights} malam) dah confirm. Deposit ${money(booking.deposit_amount)} dah masuk.`,
         ...(balance > 0
-            ? ['', `Baki ${money(balance)} perlu dibayar dalam talian pada hari daftar masuk, sebelum mengambil kunci. Pautan bayaran akan dihantar pada pagi itu.`]
+            ? ['', `Baki ${money(balance)} bayar online masa hari check-in, sebelum ambil kunci. Link bayaran kami hantar pagi tu.`]
             : []),
         '',
-        `Butiran tempahan anda: ${statusUrl(booking.id)}`,
+        `Detail booking: ${statusUrl(booking.id)}`,
     ].join('\n');
 }
 
 function balanceWhatsApp(booking: Booking): string {
     return [
-        `Salam ${booking.guest_name}, hari ini tarikh daftar masuk anda di Tuah Suci Homestay.`,
+        `Salam ${booking.guest_name}, hari ni hari check-in kat Tuah Suci Homestay!`,
         '',
-        `Sila bayar baki ${money(balanceDue(booking))} di pautan ini sebelum mengambil kunci:`,
+        `Boleh bayar baki ${money(balanceDue(booking))} kat link ni dulu sebelum ambil kunci:`,
         statusUrl(booking.id),
         '',
         'Terima kasih!',
@@ -127,16 +127,16 @@ function bookingLines(booking: Booking): string[] {
         `Nama: ${escapeHtml(booking.guest_name)}`,
         `IC (4 akhir): ${escapeHtml(icLastFour(booking))}`,
         `Telefon: ${escapeHtml(booking.guest_phone)}`,
-        `Emel: ${escapeHtml(booking.guest_email)}`,
-        `Daftar masuk: ${booking.check_in}`,
-        `Daftar keluar: ${booking.check_out}`,
+        `Email: ${escapeHtml(booking.guest_email)}`,
+        `Check-in: ${booking.check_in}`,
+        `Check-out: ${booking.check_out}`,
         `Malam: ${booking.total_nights}`,
         `Tetamu: ${booking.guest_count}`,
-        `Jumlah: ${money(booking.total_amount)}`,
+        `Total: ${money(booking.total_amount)}`,
         `Deposit: ${money(booking.deposit_amount)}`,
-        `Baki: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'DIBAYAR' : 'belum dibayar'})`,
+        `Baki: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'DAH BAYAR' : 'belum bayar'})`,
         `ID: ${booking.id}`,
-        `Pautan tetamu: ${statusUrl(booking.id)}`,
+        `Link tetamu: ${statusUrl(booking.id)}`,
     ];
 }
 
@@ -154,11 +154,11 @@ const payButton = (booking: Booking, label: string) => buttonHtml(statusUrl(book
 
 /** The owner's line about the receipt: its number, or a warning that it is late. */
 function receiptLine(booking: Booking, receipt: Receipt | null, emailed: boolean): string {
-    if (!receipt) return '⚠️ Resit GAGAL dijana - akan dicuba semula esok pagi secara automatik.';
+    if (!receipt) return '⚠️ Resit TAK JADI - sistem cuba lagi esok pagi.';
     const invoice = booking.invoice_no ? `Invois ${escapeHtml(booking.invoice_no)}, ` : '';
     return emailed
-        ? `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - telah diemel kepada tetamu.`
-        : `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - emel GAGAL, akan dicuba semula esok pagi.`;
+        ? `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - dah email kat tetamu.`
+        : `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - email TAK SAMPAI, sistem cuba lagi esok pagi.`;
 }
 
 /** Emails the guest a receipt, without letting a failure stop the owner's message. */
@@ -176,24 +176,24 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     const balance = balanceDue(booking);
     const rows: [string, string][] = [
         ['Nama', booking.guest_name],
-        ['Daftar masuk', booking.check_in],
-        ['Daftar keluar', booking.check_out],
-        ['Bilangan malam', String(booking.total_nights)],
-        ['Bilangan tetamu', String(booking.guest_count)],
-        ['Jumlah', money(booking.total_amount)],
-        ['Deposit dibayar', money(booking.deposit_amount)],
-        ...(balance > 0 ? [['Baki', `${money(balance)} (pada hari daftar masuk)`] as [string, string]] : []),
+        ['Check-in', booking.check_in],
+        ['Check-out', booking.check_out],
+        ['Malam', String(booking.total_nights)],
+        ['Tetamu', String(booking.guest_count)],
+        ['Total', money(booking.total_amount)],
+        ['Deposit (dah bayar)', money(booking.deposit_amount)],
+        ...(balance > 0 ? [['Baki', `${money(balance)} (bayar masa check-in)`] as [string, string]] : []),
     ];
     return sendEmail({
         to: booking.guest_email,
         bcc: process.env.OWNER_EMAIL || undefined,
-        subject: `Tempahan disahkan - Tuah Suci Homestay (${booking.check_in})`,
+        subject: `Booking confirm! Tuah Suci Homestay (${booking.check_in})`,
         html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
-<h2>Tempahan anda telah disahkan</h2>
-<p>Terima kasih kerana menempah Tuah Suci Homestay. Deposit anda telah diterima dan tarikh anda telah dikhaskan. Resit dan invois rasmi akan dihantar dalam emel berasingan.</p>
+<h2>Booking dah confirm!</h2>
+<p>Terima kasih sebab book Tuah Suci Homestay. Deposit dah masuk dan tarikh dah lock untuk you. Resit dan invois kami hantar dalam email lain.</p>
 ${detailsTable(rows)}
-${balance > 0 ? `<p><strong>Baki ${money(balance)}</strong> perlu dibayar secara dalam talian pada hari daftar masuk (<strong>${booking.check_in}</strong>), sebelum kunci diserahkan.</p>` : ''}
-${payButton(booking, 'Lihat tempahan saya')}
+${balance > 0 ? `<p><strong>Baki ${money(balance)}</strong> bayar online masa hari check-in (<strong>${booking.check_in}</strong>), sebelum ambil kunci.</p>` : ''}
+${payButton(booking, 'Tengok booking saya')}
 ${CONTACT_HTML}
 </div>`,
     });
@@ -217,17 +217,17 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
     const balance = balanceDue(booking);
     await sendTelegram(
         [
-            `✅ Tempahan baharu - DEPOSIT ${money(booking.deposit_amount)} DIBAYAR`,
+            `✅ Booking baru - DEPOSIT ${money(booking.deposit_amount)} DAH MASUK`,
             '',
             ...bookingLines(booking),
             '',
-            ...(balance > 0 ? [`Baki ${money(balance)} dibayar dalam talian pada hari daftar masuk (${booking.check_in}).`] : []),
+            ...(balance > 0 ? [`Baki ${money(balance)} tetamu bayar online masa check-in (${booking.check_in}).`] : []),
             calendarUpdated
-                ? '📅 Kalendar telah dikemas kini.'
-                : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
+                ? '📅 Kalendar dah update.'
+                : '⚠️ Kalendar TAK UPDATE - tolong tanda tarikh ni sendiri.',
             receiptLine(booking, receipt, emailed),
             '',
-            whatsAppLine(booking, `Hantar pengesahan kepada ${booking.guest_name} di WhatsApp`, confirmationWhatsApp(booking)),
+            whatsAppLine(booking, `Hantar confirmation kat ${booking.guest_name} di WhatsApp`, confirmationWhatsApp(booking)),
         ].join('\n')
     );
 }
@@ -239,11 +239,11 @@ export async function notifyBalancePaid(booking: Booking, calendarUpdated: boole
         : false;
     await sendTelegram(
         [
-            `💰 BAKI DIBAYAR - ${escapeHtml(booking.guest_name)} boleh ambil kunci`,
+            `💰 BAKI DAH BAYAR - ${escapeHtml(booking.guest_name)} boleh ambil kunci`,
             '',
             ...bookingLines(booking),
             '',
-            calendarUpdated ? '📅 Kalendar telah dikemas kini.' : '⚠️ Kalendar tidak dikemas kini.',
+            calendarUpdated ? '📅 Kalendar dah update.' : '⚠️ Kalendar tak update.',
             receiptLine(booking, receipt, emailed),
         ].join('\n')
     );
@@ -254,15 +254,15 @@ export async function sendBalanceReminder(booking: Booking): Promise<boolean> {
     const balance = balanceDue(booking);
     return sendEmail({
         to: booking.guest_email,
-        subject: `Hari ini daftar masuk - bayar baki ${money(balance)} (Tuah Suci Homestay)`,
+        subject: `Hari ni check-in! Bayar baki ${money(balance)} (Tuah Suci Homestay)`,
         html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
 <h2>Selamat datang ke Tuah Suci Homestay</h2>
-<p>Hari ini tarikh daftar masuk anda. Sila bayar baki <strong>${money(balance)}</strong> secara dalam talian sebelum mengambil kunci.</p>
+<p>Hari ni hari check-in! Bayar baki <strong>${money(balance)}</strong> online dulu sebelum ambil kunci ya.</p>
 ${payButton(booking, `Bayar baki ${money(balance)}`)}
 ${detailsTable([
     ['Nama', booking.guest_name],
-    ['Daftar masuk', booking.check_in],
-    ['Daftar keluar', booking.check_out],
+    ['Check-in', booking.check_in],
+    ['Check-out', booking.check_out],
     ['Baki', money(balance)],
 ])}
 ${CONTACT_HTML}
@@ -274,21 +274,21 @@ ${CONTACT_HTML}
 export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
     const lines = bookings.map((b) =>
         b.balance_status === 'paid'
-            ? `✅ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - LUNAS`
+            ? `✅ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - FULL PAID`
             : [
-                  `⏳ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - baki ${money(balanceDue(b))} belum dibayar - ${escapeHtml(b.guest_phone)}`,
-                  `   Pautan bayaran: ${statusUrl(b.id)}`,
-                  `   ${whatsAppLine(b, `Hantar pautan bayaran kepada ${b.guest_name} di WhatsApp`, balanceWhatsApp(b))}`,
+                  `⏳ ${escapeHtml(b.guest_name)} (${b.guest_count} org, ${b.total_nights} malam) - IC ${escapeHtml(icLastFour(b))} - baki ${money(balanceDue(b))} belum bayar - ${escapeHtml(b.guest_phone)}`,
+                  `   Link bayaran: ${statusUrl(b.id)}`,
+                  `   ${whatsAppLine(b, `Hantar link bayaran kat ${b.guest_name} di WhatsApp`, balanceWhatsApp(b))}`,
                   '',
               ].join('\n')
     );
     await sendTelegram(
         [
-            `🔑 Daftar masuk hari ini (${date}): ${bookings.length}`,
+            `🔑 Check-in hari ni (${date}): ${bookings.length}`,
             '',
             ...lines,
             '',
-            'Serahkan kunci selepas baki dibayar, dan semak nama serta 4 digit akhir pada kad IC tetamu. Anda akan menerima mesej apabila baki dibayar.',
+            'Bagi kunci lepas baki dah bayar, dan cek nama dengan 4 digit akhir IC tetamu. Nanti ada mesej bila baki dah masuk.',
         ].join('\n')
     );
 }
@@ -297,7 +297,7 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
 export async function notifyRefundNeeded(booking: Booking): Promise<void> {
     await sendTelegram(
         [
-            '🚨 BAYARAN DITERIMA TETAPI TARIKH SUDAH DITEMPAH - perlu bayar balik',
+            '🚨 DUIT DAH MASUK TAPI TARIKH DAH ORANG LAIN AMBIK - kena refund',
             '',
             ...bookingLines(booking),
             `CHIP purchase: ${escapeHtml(String(booking.chip_purchase_id))}`,

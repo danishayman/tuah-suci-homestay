@@ -645,7 +645,7 @@ export default function BookingPage() {
                             <div className="border-t border-line p-3 bg-cream">
                                 <div className="flex flex-wrap justify-center gap-4 text-xs font-montserrat text-ink">
                                     <div className="flex items-center"><div className="w-3 h-3 bg-white border-[1.5px] border-field rounded-[3px] mr-1.5" aria-hidden="true"></div>Kosong</div>
-                                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] bg-[#E9EDEF]" aria-hidden="true"></span>Dah booked</div>
+                                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] bg-[#E9EDEF]" aria-hidden="true"></span>Booked</div>
                                     <div className="flex items-center"><div className="w-3 h-3 bg-brand rounded mr-1.5" aria-hidden="true"></div>Dipilih</div>
                                 </div>
                             </div>
