@@ -10,7 +10,7 @@ import PrintButton from './PrintButton';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-    title: 'Invois & Resit | Tuah Suci Homestay',
+    title: 'Invoice & Receipt | Tuah Suci Homestay',
     robots: { index: false, follow: false },
 };
 
@@ -30,13 +30,13 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Sear
 
     const pdfHref = `/api/receipt-pdf?id=${encodeURIComponent(id)}&no=${encodeURIComponent(doc.number)}`;
     return (
-        <main className="min-h-screen bg-cream py-6 px-3 sm:py-10 print:bg-white print:p-0">
-            <nav className="max-w-[210mm] mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Tindakan dokumen">
+        <main lang="en" className="min-h-screen bg-cream py-6 px-3 sm:py-10 print:bg-white print:p-0">
+            <nav className="max-w-[210mm] mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden" aria-label="Document actions">
                 <Link
                     href={`/booking/status?id=${encodeURIComponent(id)}`}
                     className="text-sm font-montserrat font-semibold text-brand hover:underline"
                 >
-                    ← Balik ke booking
+                    ← Back to booking
                 </Link>
                 <div className="flex gap-2">
                     <PrintButton />

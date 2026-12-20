@@ -7,7 +7,6 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const REFUSALS = {
     not_confirmed: { status: 409, error: 'Tempahan belum disahkan.' },
     already_paid: { status: 409, error: 'Baki tempahan telah dibayar.' },
-    too_early: { status: 403, error: 'Bayaran baki dibuka pada hari check-in.' },
     too_late: { status: 403, error: 'Tempoh bayaran baki secara online telah tamat. Sila hubungi kami melalui WhatsApp.' },
 } as const;
 

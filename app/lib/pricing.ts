@@ -3,7 +3,7 @@
 export const PRICE_PER_NIGHT_CENTS = 35000; // RM350
 export const MAX_GUESTS = 15;
 // The deposit is paid online when booking, non-refundable, and deducted from the total.
-// The balance is paid online from check-in day until check-out day.
+// The balance can be paid online any time after the deposit, until check-out day.
 export const DEPOSIT_CENTS = 5000; // RM50 for stays of up to DEPOSIT_FLAT_NIGHTS nights
 export const DEPOSIT_FLAT_NIGHTS = 3; // each night after this adds another DEPOSIT_CENTS
 
@@ -27,7 +27,7 @@ export function todayInMalaysia(now: Date = new Date()): string {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(now);
 }
 
-/** True while the guest may pay the balance online: check-in day to check-out day, inclusive. */
-export function isBalanceWindowOpen(checkIn: string, checkOut: string, today: string = todayInMalaysia()): boolean {
-    return today >= checkIn && today <= checkOut;
+/** True while the guest may pay the balance online: any day up to and including check-out day. */
+export function isBalanceWindowOpen(checkOut: string, today: string = todayInMalaysia()): boolean {
+    return today <= checkOut;
 }

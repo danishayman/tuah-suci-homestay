@@ -16,8 +16,8 @@ export type Receipt = {
     created_at: string;
 };
 
-/** Malay first, English underneath, so the documents also work for foreign guests and claims. */
-export type Label = { ms: string; en: string };
+/** Documents are in English only. */
+export type Label = string;
 export type Field = { label: Label; value: string; strong?: boolean };
 
 export type DocumentType = 'invoice' | 'receipt';
@@ -46,7 +46,7 @@ export type DocumentView = {
 // the browser and the PDF all print exactly the same text.
 // ---------------------------------------------------------------------------
 
-const MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** 2027-01-12 -> 12 Jan 2027 */
 export function formatDay(ymd: string): string {
@@ -89,11 +89,11 @@ export function formatMoney(cents: number): string {
 // ---------------------------------------------------------------------------
 
 const KIND_LABEL: Record<ReceiptKind, Label> = {
-    deposit: { ms: 'Deposit booking', en: 'Booking deposit' },
-    balance: { ms: 'Baki booking', en: 'Booking balance' },
+    deposit: 'Booking deposit',
+    balance: 'Booking balance',
 };
 
-const COMPUTER_GENERATED = 'Dokumen ni dibuat oleh komputer, tak perlu tandatangan. / Computer-generated document; no signature is required.';
+const COMPUTER_GENERATED = 'This is a computer-generated document. No signature is required.';
 
 const sortReceipts = (receipts: Receipt[]) =>
     [...receipts].sort(
@@ -104,10 +104,10 @@ const stayRange = (booking: Booking) => `${formatDay(booking.check_in)} - ${form
 
 function stayFields(booking: Booking): Field[] {
     return [
-        { label: { ms: 'Check-in', en: 'Check-in' }, value: formatDay(booking.check_in) },
-        { label: { ms: 'Check-out', en: 'Check-out' }, value: formatDay(booking.check_out) },
-        { label: { ms: 'Malam', en: 'Nights' }, value: String(booking.total_nights) },
-        { label: { ms: 'Tetamu', en: 'Guests' }, value: String(booking.guest_count) },
+        { label: 'Check-in', value: formatDay(booking.check_in) },
+        { label: 'Check-out', value: formatDay(booking.check_out) },
+        { label: 'Nights', value: String(booking.total_nights) },
+        { label: 'Guests', value: String(booking.guest_count) },
     ];
 }
 
@@ -117,11 +117,11 @@ const paymentRows = (receipts: Receipt[]) =>
     receipts.map((receipt) => ({
         receiptNo: receipt.receipt_no,
         date: formatPaidDay(receipt.paid_at),
-        description: receipt.kind === 'deposit' ? 'Deposit' : 'Baki',
+        description: receipt.kind === 'deposit' ? 'Deposit' : 'Balance',
         amount: formatMoney(receipt.amount),
     }));
 
-const PAID_IN_FULL: Label = { ms: 'DAH BAYAR PENUH', en: 'PAID IN FULL' };
+const PAID_IN_FULL: Label = 'PAID IN FULL';
 
 function requireInvoiceNo(booking: Booking): string {
     if (!booking.invoice_no) throw new Error(`Booking ${booking.id} has no invoice number yet`);
@@ -141,44 +141,44 @@ export function invoiceView(booking: Booking, receipts: Receipt[]): DocumentView
     return {
         type: 'invoice',
         number,
-        title: { ms: 'INVOIS', en: 'INVOICE' },
-        filename: `Invois-${number}.pdf`,
+        title: 'INVOICE',
+        filename: `Invoice-${number}.pdf`,
         meta: [
-            { label: { ms: 'No. invois', en: 'Invoice no.' }, value: number, strong: true },
-            { label: { ms: 'Tarikh', en: 'Date' }, value: formatPaidDay(issuedAt) },
+            { label: 'Invoice no.', value: number, strong: true },
+            { label: 'Date', value: formatPaidDay(issuedAt) },
             ...(outstanding > 0
-                ? [{ label: { ms: 'Baki kena bayar', en: 'Balance due' }, value: formatDay(booking.check_in) }]
+                ? [{ label: 'Balance due on', value: formatDay(booking.check_in) }]
                 : []),
         ],
-        partyLabel: { ms: 'Kepada', en: 'Bill to' },
+        partyLabel: 'Bill to',
         party: party(booking),
         stay: stayFields(booking),
         items: [
             {
-                description: { ms: 'Penginapan Tuah Suci Homestay', en: 'Accommodation' },
+                description: 'Accommodation at Tuah Suci Homestay',
                 detail: stayRange(booking),
-                quantity: perNight ? `${nights} malam` : '1',
+                quantity: perNight ? `${nights} ${nights === 1 ? 'night' : 'nights'}` : '1',
                 unitPrice: formatMoney(perNight ? booking.total_amount / nights : booking.total_amount),
                 amount: formatMoney(booking.total_amount),
             },
         ],
-        totals: [{ label: { ms: 'Jumlah', en: 'Total' }, value: formatMoney(booking.total_amount), strong: true }],
-        paymentsLabel: { ms: 'Bayaran yang dah masuk', en: 'Payments received' },
+        totals: [{ label: 'Total', value: formatMoney(booking.total_amount), strong: true }],
+        paymentsLabel: 'Payments received',
         payments: paymentRows(paid),
-        summaryLabel: { ms: 'Ringkasan', en: 'Summary' },
+        summaryLabel: 'Summary',
         summary: [
-            { label: { ms: 'Dah bayar', en: 'Amount paid' }, value: formatMoney(paidTotal) },
-            { label: { ms: 'Baki kena bayar', en: 'Balance due' }, value: formatMoney(outstanding), strong: true },
+            { label: 'Amount paid', value: formatMoney(paidTotal) },
+            { label: 'Balance due', value: formatMoney(outstanding), strong: true },
         ],
         status:
             outstanding === 0
                 ? { label: PAID_IN_FULL, paid: true }
-                : { label: { ms: 'BAKI BELUM BAYAR', en: 'BALANCE DUE' }, paid: false },
+                : { label: 'BALANCE DUE', paid: false },
         notes: [
             ...(outstanding > 0
                 ? [
-                      `Baki ${formatMoney(outstanding)} bayar online masa hari check-in (${formatDay(booking.check_in)}), sebelum ambil kunci.`,
-                      'Deposit tak boleh refund kalau cancel booking.',
+                      `The balance of ${formatMoney(outstanding)} can be paid online at any time, and is due on check-in day (${formatDay(booking.check_in)}) before collecting the keys.`,
+                      'The deposit is non-refundable if the booking is cancelled.',
                   ]
                 : []),
             COMPUTER_GENERATED,
@@ -198,47 +198,47 @@ export function receiptView(booking: Booking, receipt: Receipt, receipts: Receip
     return {
         type: 'receipt',
         number: receipt.receipt_no,
-        title: { ms: 'RESIT', en: 'RECEIPT' },
-        filename: `Resit-${receipt.receipt_no}.pdf`,
+        title: 'RECEIPT',
+        filename: `Receipt-${receipt.receipt_no}.pdf`,
         meta: [
-            { label: { ms: 'No. resit', en: 'Receipt no.' }, value: receipt.receipt_no, strong: true },
-            { label: { ms: 'Tarikh bayaran', en: 'Payment date' }, value: formatDateTime(receipt.paid_at) },
-            { label: { ms: 'No. invois', en: 'Invoice no.' }, value: invoiceNo },
-            { label: { ms: 'Kaedah bayaran', en: 'Payment method' }, value: 'Online (CHIP)' },
+            { label: 'Receipt no.', value: receipt.receipt_no, strong: true },
+            { label: 'Payment date', value: formatDateTime(receipt.paid_at) },
+            { label: 'Invoice no.', value: invoiceNo },
+            { label: 'Payment method', value: 'Online (CHIP)' },
             ...(receipt.payment_ref
-                ? [{ label: { ms: 'Rujukan bayaran', en: 'Payment reference' }, value: receipt.payment_ref }]
+                ? [{ label: 'Payment reference', value: receipt.payment_ref }]
                 : []),
         ],
-        partyLabel: { ms: 'Terima daripada', en: 'Received from' },
+        partyLabel: 'Received from',
         party: party(booking),
         stay: stayFields(booking),
         items: [
             {
                 description: label,
-                detail: `${booking.total_nights} malam, ${stayRange(booking)}`,
+                detail: `${booking.total_nights} ${booking.total_nights === 1 ? 'night' : 'nights'}, ${stayRange(booking)}`,
                 quantity: '1',
                 unitPrice: formatMoney(receipt.amount),
                 amount: formatMoney(receipt.amount),
             },
         ],
-        totals: [{ label: { ms: 'Jumlah dah masuk', en: 'Amount received' }, value: formatMoney(receipt.amount), strong: true }],
-        paymentsLabel: { ms: 'Bayaran yang dah masuk', en: 'Payments received' },
+        totals: [{ label: 'Amount received', value: formatMoney(receipt.amount), strong: true }],
+        paymentsLabel: 'Payments received',
         payments: paymentRows(upTo),
-        summaryLabel: { ms: 'Ringkasan invois', en: 'Invoice summary' },
+        summaryLabel: 'Invoice summary',
         summary: [
-            { label: { ms: 'Jumlah invois', en: 'Invoice total' }, value: formatMoney(booking.total_amount) },
-            { label: { ms: 'Dah bayar', en: 'Amount paid' }, value: formatMoney(paidTotal) },
-            { label: { ms: 'Baki', en: 'Balance' }, value: formatMoney(outstanding), strong: true },
+            { label: 'Invoice total', value: formatMoney(booking.total_amount) },
+            { label: 'Amount paid', value: formatMoney(paidTotal) },
+            { label: 'Balance', value: formatMoney(outstanding), strong: true },
         ],
         status:
             outstanding === 0
                 ? { label: PAID_IN_FULL, paid: true }
-                : { label: { ms: 'DEPOSIT DAH MASUK', en: 'DEPOSIT RECEIVED' }, paid: false },
+                : { label: 'DEPOSIT RECEIVED', paid: false },
         notes: [
             ...(outstanding > 0
-                ? [`Baki ${formatMoney(outstanding)} bayar online masa hari check-in (${formatDay(booking.check_in)}).`]
+                ? [`The balance of ${formatMoney(outstanding)} can be paid online at any time, and is due on check-in day (${formatDay(booking.check_in)}).`]
                 : []),
-            'Terima kasih sebab book dengan kami! / Thank you for your booking.',
+            'Thank you for your booking.',
             COMPUTER_GENERATED,
         ],
     };

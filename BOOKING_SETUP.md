@@ -5,7 +5,7 @@
 Guests pay in two parts, both online through CHIP:
 
 - **Deposit, when booking.** RM50 for 1-3 nights, plus RM50 for each night after the third (4 nights RM100, 5 nights RM150, 7 nights RM250). Non-refundable, and deducted from the total. Paying it confirms the booking. The rule is `depositFor()` in `app/lib/pricing.ts`.
-- **Balance (total minus deposit), from check-in day until check-out day.** Keys are handed over once it is paid.
+- **Balance (total minus deposit), any time after the deposit until check-out day.** Paying early is optional; most guests pay on check-in day. Keys are handed over once it is paid.
 
 1. The guest picks dates on `/booking`. `POST /api/create-booking` checks Supabase and Google Calendar, saves a `pending` booking that holds the dates for 15 minutes, and creates a CHIP purchase for the **deposit** that stops accepting payment when the hold ends.
 2. The guest pays on CHIP's page. CHIP calls `POST /api/chip-callback`, and the guest is sent back to `/booking/status?id=...`.
@@ -16,7 +16,7 @@ Guests pay in two parts, both online through CHIP:
    - emails the guest a confirmation with both documents shown in the email and attached as PDFs, the balance due, and a link to their booking page (you on bcc).
 4. Availability ignores lapsed holds. An overlapping checkout, status check or the daily reminder job settles them with CHIP. While a bank is processing payment, the database keeps the nights reserved pending verification.
 5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): the guest is emailed a link to pay the balance, and you get a Telegram list of today's check-ins showing who has paid.
-6. On the guest's booking page, a **Bayar Baki** button works from check-in day until check-out day. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- FULL PAID`, you get a Telegram message that the guest can collect the keys, and the guest is emailed the final receipt (shown and attached as a PDF, you on bcc). The guest's page then shows **Bayaran Penuh Diterima**.
+6. On the guest's booking page, a **Bayar Baki** button works from the moment the deposit is paid until check-out day. Before check-in day it is shown as optional under the confirmation; the confirmation email links to it too. To send a guest the link yourself, use **Link tetamu** from the Telegram booking message. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- FULL PAID`, you get a Telegram message that the guest can collect the keys, and the guest is emailed the final receipt (shown and attached as a PDF, you on bcc). The guest's page then shows **Bayaran Penuh Diterima**.
 
 ## Temporary holds
 
@@ -94,7 +94,7 @@ Telegram and email are each skipped if their variables are missing; the booking 
 
 CHIP cannot call `localhost`, so no callback is sent in local development. After paying on the test checkout you are returned to the status page, which confirms the payment itself and triggers the same calendar entry and notifications. The same applies to the balance payment.
 
-To test the balance without waiting for check-in day, book a stay that starts today. To run the reminder job locally, set `CRON_SECRET` in `.env.local` and call it with that secret:
+To test the balance, pay the deposit and then use the Bayar Baki button on the booking page straight away. To run the reminder job locally, set `CRON_SECRET` in `.env.local` and call it with that secret:
 
 ```
 curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/checkin-reminders

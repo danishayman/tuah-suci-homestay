@@ -66,7 +66,7 @@ export async function GET(request: Request) {
                 balanceOpen:
                     booking.payment_status === 'paid' &&
                     booking.balance_status === 'unpaid' &&
-                    isBalanceWindowOpen(booking.check_in, booking.check_out),
+                    isBalanceWindowOpen(booking.check_out),
             },
             { headers: { 'Cache-Control': 'no-store' } }
         );

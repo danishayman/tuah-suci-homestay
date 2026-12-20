@@ -3,7 +3,7 @@ import { createPurchase, getPurchase, ChipPurchase } from './chip';
 import { isBlockedInCalendar, removeHoldEvent, createBookingEvent, markBalancePaidInCalendar } from './calendar';
 import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
 import { issueReceipt, type Receipt } from './receipts';
-import { balanceDue, isBalanceWindowOpen, todayInMalaysia } from './pricing';
+import { balanceDue, isBalanceWindowOpen } from './pricing';
 import { chipCallbackUrl, statusUrl } from './site';
 
 export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
@@ -17,6 +17,7 @@ export function toPublicBooking(booking: Booking): PublicBooking {
     return {
         id: booking.id,
         guest_name: booking.guest_name,
+        guest_email: booking.guest_email,
         guest_count: booking.guest_count,
         check_in: booking.check_in,
         check_out: booking.check_out,
@@ -186,7 +187,7 @@ async function tryIssueReceipt(booking: Booking, kind: 'deposit' | 'balance'): P
 }
 
 // ---------------------------------------------------------------------------
-// Balance: paid online from check-in day until check-out day.
+// Balance: paid online any time after the deposit, until check-out day.
 // ---------------------------------------------------------------------------
 
 // CHIP statuses in which a purchase can still be paid.
@@ -240,21 +241,18 @@ export async function settleBalance(booking: Booking): Promise<Booking> {
 
 export type BalancePaymentResult =
     | { ok: true; checkoutUrl: string }
-    | { ok: false; reason: 'not_confirmed' | 'already_paid' | 'too_early' | 'too_late' };
+    | { ok: false; reason: 'not_confirmed' | 'already_paid' | 'too_late' };
 
 /**
  * Returns a CHIP checkout link for the balance, reusing the current one while it can
- * still be paid. Refuses outside check-in day .. check-out day (Malaysia time).
+ * still be paid. Refuses after check-out day (Malaysia time).
  */
 export async function startBalancePayment(booking: Booking): Promise<BalancePaymentResult> {
     if (booking.payment_status !== 'paid') return { ok: false, reason: 'not_confirmed' };
 
     booking = await settleBalance(booking);
     if (booking.balance_status === 'paid' || balanceDue(booking) <= 0) return { ok: false, reason: 'already_paid' };
-    const today = todayInMalaysia();
-    if (!isBalanceWindowOpen(booking.check_in, booking.check_out, today)) {
-        return { ok: false, reason: today < booking.check_in ? 'too_early' : 'too_late' };
-    }
+    if (!isBalanceWindowOpen(booking.check_out)) return { ok: false, reason: 'too_late' };
 
     if (booking.balance_chip_purchase_id && booking.balance_checkout_url) {
         const current = await getPurchase(booking.balance_chip_purchase_id);

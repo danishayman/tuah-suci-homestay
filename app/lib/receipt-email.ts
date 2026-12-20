@@ -1,11 +1,11 @@
 // Guest emails that carry invoices and receipts: shown in the email, attached as PDFs,
 // and linked to the printable page. SERVER ONLY.
 import type { Booking } from './supabase';
-import { BUSINESS } from './business';
+import { BUSINESS, whatsAppUrl } from './business';
 import { invoiceView, receiptView, formatMoney, formatDay, type DocumentView, type Field, type Label } from './documents';
 import { getReceipts, markReceiptEmailed, type Receipt } from './receipts';
 import { renderDocumentPdf } from './receipt-pdf';
-import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
+import { buttonHtml, escapeHtml, sendEmail } from './email';
 import { balanceDue } from './pricing';
 import { documentUrl, statusUrl } from './site';
 
@@ -17,20 +17,20 @@ const CREAM = '#F8F4EA';
 
 const e = escapeHtml;
 
-const labelHtml = (label: Label, size = 12) =>
-    `${e(label.ms)}<br><span style="color:${FAINT};font-size:${size - 2}px">${e(label.en)}</span>`;
+
+const CONTACT_HTML = `<p>Any questions? Reply to this email or WhatsApp us at <a href="${whatsAppUrl}">${e(BUSINESS.phone)}</a>.</p>`;
 
 const fieldRows = (fields: Field[]) =>
     fields
         .map(
             (field) =>
-                `<tr><td style="padding:4px 12px 4px 0;color:${MUTED};font-size:12px;vertical-align:top">${labelHtml(field.label)}</td>` +
+                `<tr><td style="padding:4px 12px 4px 0;color:${MUTED};font-size:12px;vertical-align:top">${e(field.label)}</td>` +
                 `<td style="padding:4px 0;text-align:right;font-size:13px;vertical-align:top;word-break:break-all;${field.strong ? 'font-weight:bold' : ''}">${e(field.value)}</td></tr>`
         )
         .join('');
 
 const sectionLabel = (label: Label) =>
-    `<div style="font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${MUTED};margin:0 0 6px">${e(label.ms)} <span style="font-weight:normal;color:${FAINT}">/ ${e(label.en)}</span></div>`;
+    `<div style="font-size:11px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:${MUTED};margin:0 0 6px">${e(label)}</div>`;
 
 /** An invoice or receipt as email HTML: tables and inline styles only, readable in any mail app. */
 export function documentHtml(doc: DocumentView): string {
@@ -38,7 +38,7 @@ export function documentHtml(doc: DocumentView): string {
     const items = doc.items
         .map(
             (item) =>
-                `<tr><td style="padding:8px 8px 8px 0;border-bottom:1px solid ${LINE};font-size:13px"><strong>${e(item.description.ms)}</strong> <span style="color:${FAINT}">/ ${e(item.description.en)}</span><br><span style="color:${MUTED};font-size:12px">${e(item.detail)}</span></td>` +
+                `<tr><td style="padding:8px 8px 8px 0;border-bottom:1px solid ${LINE};font-size:13px"><strong>${e(item.description)}</strong><br><span style="color:${MUTED};font-size:12px">${e(item.detail)}</span></td>` +
                 `<td style="padding:8px 0;border-bottom:1px solid ${LINE};font-size:13px;text-align:right;white-space:nowrap">${e(item.quantity)}</td>` +
                 `<td style="padding:8px 0 8px 12px;border-bottom:1px solid ${LINE};font-size:13px;text-align:right;white-space:nowrap">${e(item.amount)}</td></tr>`
         )
@@ -46,7 +46,7 @@ export function documentHtml(doc: DocumentView): string {
     const totals = doc.totals
         .map(
             (field) =>
-                `<tr><td colspan="2" style="padding:8px 0;text-align:right;color:${MUTED};font-size:12px">${e(field.label.ms)} / ${e(field.label.en)}</td>` +
+                `<tr><td colspan="2" style="padding:8px 0;text-align:right;color:${MUTED};font-size:12px">${e(field.label)}</td>` +
                 `<td style="padding:8px 0 8px 12px;text-align:right;font-size:16px;font-weight:bold;white-space:nowrap">${e(field.value)}</td></tr>`
         )
         .join('');
@@ -61,7 +61,7 @@ export function documentHtml(doc: DocumentView): string {
     const stay = doc.stay
         .map(
             (field) =>
-                `<td style="padding:10px 12px;vertical-align:top"><span style="color:${FAINT};font-size:11px">${e(field.label.ms)} / ${e(field.label.en)}</span><br><strong style="font-size:14px">${e(field.value)}</strong></td>`
+                `<td style="padding:10px 12px;vertical-align:top"><span style="color:${FAINT};font-size:11px">${e(field.label)}</span><br><strong style="font-size:14px">${e(field.value)}</strong></td>`
         )
         .join('');
 
@@ -71,14 +71,14 @@ export function documentHtml(doc: DocumentView): string {
     <td style="vertical-align:top;font-size:12px;color:${MUTED};line-height:1.5">
       <div style="font-size:18px;font-weight:bold;color:${INK}">${e(BUSINESS.tradingName)}</div>
       <strong style="color:${INK}">${e(BUSINESS.legalName)}</strong><br>
-      No. SSM: ${e(BUSINESS.registrationNo)}<br>
+      SSM Reg. No.: ${e(BUSINESS.registrationNo)}<br>
       ${BUSINESS.addressLines.map(e).join('<br>')}<br>
       Tel/WhatsApp: ${e(BUSINESS.phone)}
     </td>
     <td style="vertical-align:top;text-align:right">
-      <div style="font-size:24px;font-weight:bold;letter-spacing:2px">${e(doc.title.ms)}</div>
-      <div style="font-size:11px;color:${FAINT};letter-spacing:2px">${e(doc.title.en)}</div>
-      <div style="display:inline-block;margin-top:8px;padding:4px 8px;border:1px solid ${tone};border-radius:4px;color:${tone};font-size:11px;font-weight:bold">${e(doc.status.label.ms)}<br><span style="font-weight:normal;font-size:10px">${e(doc.status.label.en)}</span></div>
+      <div style="font-size:24px;font-weight:bold;letter-spacing:2px">${e(doc.title)}</div>
+      <div style="font-size:11px;color:${FAINT};letter-spacing:1px">${e(doc.number)}</div>
+      <div style="display:inline-block;margin-top:8px;padding:4px 8px;border:1px solid ${tone};border-radius:4px;color:${tone};font-size:11px;font-weight:bold">${e(doc.status.label)}</div>
     </td>
   </tr></table>
   <div style="height:2px;background:#DDA853;margin:16px 0"></div>
@@ -94,9 +94,9 @@ export function documentHtml(doc: DocumentView): string {
 </td></tr>
 <tr><td style="padding:16px 20px 0">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-    <tr><th style="text-align:left;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px">${labelHtml({ ms: 'Perkara', en: 'Description' }, 11)}</th>
-        <th style="text-align:right;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px">${labelHtml({ ms: 'Kuantiti', en: 'Qty' }, 11)}</th>
-        <th style="text-align:right;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px 12px">${labelHtml({ ms: 'Amaun', en: 'Amount' }, 11)}</th></tr>
+    <tr><th style="text-align:left;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px">Description</th>
+        <th style="text-align:right;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px">Qty</th>
+        <th style="text-align:right;font-size:11px;color:${MUTED};border-bottom:1px solid ${INK};padding:0 0 6px 12px">Amount</th></tr>
     ${items}
     ${totals}
   </table>
@@ -116,8 +116,8 @@ export function documentHtml(doc: DocumentView): string {
 }
 
 const documentLinks = (booking: Booking, docs: DocumentView[]) =>
-    `<p style="font-size:13px">Tengok, print atau download: ${docs
-        .map((doc) => `<a href="${e(documentUrl(booking.id, doc.number))}">${doc.type === 'receipt' ? 'Resit' : 'Invois'} ${e(doc.number)}</a>`)
+    `<p style="font-size:13px">View, print or download: ${docs
+        .map((doc) => `<a href="${e(documentUrl(booking.id, doc.number))}">${doc.type === 'receipt' ? 'Receipt' : 'Invoice'} ${e(doc.number)}</a>`)
         .join(' &middot; ')}</p>`;
 
 async function sendWithDocuments(
@@ -132,7 +132,7 @@ async function sendWithDocuments(
         to: booking.guest_email,
         bcc: process.env.OWNER_EMAIL || undefined,
         subject: message.subject,
-        html: `<div style="font-family:Arial,Helvetica,sans-serif;color:${INK};max-width:640px">
+        html: `<div lang="en" style="font-family:Arial,Helvetica,sans-serif;color:${INK};max-width:640px">
 ${message.intro}
 ${message.shown.map(documentHtml).join('<div style="height:20px"></div>')}
 ${documentLinks(booking, message.attached)}
@@ -155,18 +155,19 @@ export async function sendDepositReceiptEmail(booking: Booking, receipt: Receipt
     const invoiceDoc = invoiceView(booking, upToDeposit);
     const balance = balanceDue(booking);
 
-    const intro = `<h2>Booking dah confirm!</h2>
-<p>Terima kasih sebab book Tuah Suci Homestay. Deposit dah masuk dan tarikh dah lock untuk you.</p>
-<p>Resit <strong>${e(receipt.receipt_no)}</strong> dan invois <strong>${e(invoiceDoc.number)}</strong> ada kat bawah, dan ada sekali dalam PDF.</p>
+    const intro = `<h2>Your booking is confirmed</h2>
+<p>Thank you for booking Tuah Suci Homestay, ${e(booking.guest_name)}. We have received your deposit and your dates are secured.</p>
+<p>Receipt <strong>${e(receipt.receipt_no)}</strong> and invoice <strong>${e(invoiceDoc.number)}</strong> are shown below and attached as PDFs.</p>
 ${
     balance > 0
-        ? `<p><strong>Baki ${formatMoney(balance)}</strong> bayar online masa hari check-in (<strong>${formatDay(booking.check_in)}</strong>), sebelum ambil kunci. Butang bayar akan keluar kat page booking hari tu, dan kami email reminder pagi tu.</p>`
-        : ''
-}
-${buttonHtml(statusUrl(booking.id), 'Tengok booking saya')}`;
+        ? `<p>The <strong>balance of ${formatMoney(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDay(booking.check_in)}</strong>).</p>
+<p>You can pay it now if you like, but there is no need to: you can also pay on check-in day. Either way, use the button below, which opens your booking page. We will also email you the payment link on the morning of check-in.</p>
+${buttonHtml(statusUrl(booking.id), `Pay balance ${formatMoney(balance)} (optional)`)}`
+        : buttonHtml(statusUrl(booking.id), 'View my booking')
+}`;
 
     return sendWithDocuments(booking, receipt, {
-        subject: `Booking confirm! Resit ${receipt.receipt_no} - Tuah Suci Homestay (${formatDay(booking.check_in)})`,
+        subject: `Booking confirmed: receipt ${receipt.receipt_no} - Tuah Suci Homestay (${formatDay(booking.check_in)})`,
         intro,
         shown: [receiptDoc, invoiceDoc],
         attached: [invoiceDoc, receiptDoc],
@@ -178,12 +179,12 @@ export async function sendBalanceReceiptEmail(booking: Booking, receipt: Receipt
     const receipts = await getReceipts(booking.id);
     const receiptDoc = receiptView(booking, receipt, receipts);
 
-    const intro = `<h2>Dah bayar penuh!</h2>
-<p>Terima kasih, ${e(booking.guest_name)}. Baki ${formatMoney(receipt.amount)} dah masuk, booking ni sekarang <strong>full paid</strong>.</p>
-<p>Tunjuk email ni atau page booking masa ambil kunci. Resit <strong>${e(receipt.receipt_no)}</strong> ada kat bawah dan ada sekali dalam PDF.</p>`;
+    const intro = `<h2>Payment complete</h2>
+<p>Thank you, ${e(booking.guest_name)}. We have received your balance of ${formatMoney(receipt.amount)}, and your booking is now <strong>paid in full</strong>.</p>
+<p>Show this email or your booking page when you collect the keys. Receipt <strong>${e(receipt.receipt_no)}</strong> is shown below and attached as a PDF.</p>`;
 
     return sendWithDocuments(booking, receipt, {
-        subject: `Dah bayar penuh! Resit ${receipt.receipt_no} - Tuah Suci Homestay`,
+        subject: `Paid in full: receipt ${receipt.receipt_no} - Tuah Suci Homestay`,
         intro,
         shown: [receiptDoc],
         attached: [receiptDoc],

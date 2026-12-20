@@ -2,6 +2,7 @@ import type { Booking } from './supabase';
 import type { Receipt } from './documents';
 import { balanceDue } from './pricing';
 import { statusUrl } from './site';
+import { BUSINESS, whatsAppUrl } from './business';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
 
@@ -92,10 +93,13 @@ function confirmationWhatsApp(booking: Booking): string {
         '',
         `Booking ${booking.check_in} sampai ${booking.check_out} (${booking.total_nights} malam) dah confirm. Deposit ${money(booking.deposit_amount)} dah masuk.`,
         ...(balance > 0
-            ? ['', `Baki ${money(balance)} bayar online masa hari check-in, sebelum ambil kunci. Link bayaran kami hantar pagi tu.`]
+            ? [
+                  '',
+                  `Baki ${money(balance)} boleh bayar online bila-bila masa kat link bawah ni. Tak wajib bayar awal - boleh juga bayar masa hari check-in, sebelum ambil kunci.`,
+              ]
             : []),
         '',
-        `Detail booking: ${statusUrl(booking.id)}`,
+        `Detail booking & bayar baki: ${statusUrl(booking.id)}`,
     ].join('\n');
 }
 
@@ -136,7 +140,7 @@ function bookingLines(booking: Booking): string[] {
         `Deposit: ${money(booking.deposit_amount)}`,
         `Baki: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'DAH BAYAR' : 'belum bayar'})`,
         `ID: ${booking.id}`,
-        `Link tetamu: ${statusUrl(booking.id)}`,
+        `Link tetamu (detail & bayar baki): ${statusUrl(booking.id)}`,
     ];
 }
 
@@ -175,26 +179,30 @@ async function tryReceiptEmail(send: () => Promise<boolean>, receiptNo: string):
 function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     const balance = balanceDue(booking);
     const rows: [string, string][] = [
-        ['Nama', booking.guest_name],
+        ['Name', booking.guest_name],
         ['Check-in', booking.check_in],
         ['Check-out', booking.check_out],
-        ['Malam', String(booking.total_nights)],
-        ['Tetamu', String(booking.guest_count)],
+        ['Nights', String(booking.total_nights)],
+        ['Guests', String(booking.guest_count)],
         ['Total', money(booking.total_amount)],
-        ['Deposit (dah bayar)', money(booking.deposit_amount)],
-        ...(balance > 0 ? [['Baki', `${money(balance)} (bayar masa check-in)`] as [string, string]] : []),
+        ['Deposit (paid)', money(booking.deposit_amount)],
+        ...(balance > 0 ? [['Balance', `${money(balance)} (due by check-in)`] as [string, string]] : []),
     ];
     return sendEmail({
         to: booking.guest_email,
         bcc: process.env.OWNER_EMAIL || undefined,
-        subject: `Booking confirm! Tuah Suci Homestay (${booking.check_in})`,
-        html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
-<h2>Booking dah confirm!</h2>
-<p>Terima kasih sebab book Tuah Suci Homestay. Deposit dah masuk dan tarikh dah lock untuk you. Resit dan invois kami hantar dalam email lain.</p>
+        subject: `Booking confirmed - Tuah Suci Homestay (${booking.check_in})`,
+        html: `<div lang="en" style="font-family:Arial,sans-serif;color:#183B4E">
+<h2>Your booking is confirmed</h2>
+<p>Thank you for booking Tuah Suci Homestay. We have received your deposit and your dates are secured. Your receipt and invoice will follow in a separate email.</p>
 ${detailsTable(rows)}
-${balance > 0 ? `<p><strong>Baki ${money(balance)}</strong> bayar online masa hari check-in (<strong>${booking.check_in}</strong>), sebelum ambil kunci.</p>` : ''}
-${payButton(booking, 'Tengok booking saya')}
-${CONTACT_HTML}
+${
+    balance > 0
+        ? `<p>The <strong>balance of ${money(balance)}</strong> is due before you collect the keys on check-in day (<strong>${booking.check_in}</strong>). You can pay it now if you like, or on check-in day. Paying early is optional.</p>
+${payButton(booking, `Pay balance ${money(balance)} (optional)`)}`
+        : payButton(booking, 'View my booking')
+}
+<p>Any questions? Reply to this email or WhatsApp us at <a href="${whatsAppUrl}">${escapeHtml(BUSINESS.phone)}</a>.</p>
 </div>`,
     });
 }
@@ -221,7 +229,7 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             '',
             ...bookingLines(booking),
             '',
-            ...(balance > 0 ? [`Baki ${money(balance)} tetamu bayar online masa check-in (${booking.check_in}).`] : []),
+            ...(balance > 0 ? [`Baki ${money(balance)} tetamu boleh bayar online bila-bila masa, paling lewat masa check-in (${booking.check_in}).`] : []),
             calendarUpdated
                 ? '📅 Kalendar dah update.'
                 : '⚠️ Kalendar TAK UPDATE - tolong tanda tarikh ni sendiri.',

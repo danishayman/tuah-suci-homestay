@@ -78,7 +78,7 @@ function balanceLine(booking: Booking): string {
     const balance = (booking.total_amount - booking.deposit_amount) / 100;
     return booking.balance_status === 'paid'
         ? `Baki: RM${balance.toFixed(2)} (dah bayar)`
-        : `Baki: RM${balance.toFixed(2)} (belum bayar - bayar masa check-in)`;
+        : `Baki: RM${balance.toFixed(2)} (belum bayar - boleh bayar bila-bila masa sebelum check-in)`;
 }
 
 /** Adds the paid booking to the calendar as an all-day event. Returns the event id. */

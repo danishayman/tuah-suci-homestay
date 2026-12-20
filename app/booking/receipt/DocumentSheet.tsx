@@ -4,14 +4,10 @@ import type { DocumentView, Field, Label } from '@/app/lib/documents';
 // One invoice or receipt as an A4 sheet: framed on screen, edge to edge when printed.
 // Same content and order as the PDF (app/lib/receipt-pdf.tsx).
 
-function En({ children }: { children: React.ReactNode }) {
-    return <span className="block text-[11px] leading-tight text-ink-faint">{children}</span>;
-}
-
 function SectionLabel({ label }: { label: Label }) {
     return (
         <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-muted mb-2">
-            {label.ms} <span className="font-normal text-ink-faint">/ {label.en}</span>
+            {label}
         </h2>
     );
 }
@@ -20,11 +16,8 @@ function FieldRows({ fields }: { fields: Field[] }) {
     return (
         <dl className="divide-y divide-[#EFE9DA]">
             {fields.map((field) => (
-                <div key={field.label.en} className="flex justify-between gap-4 py-1.5">
-                    <dt className="text-sm text-ink-muted shrink-0">
-                        {field.label.ms}
-                        <En>{field.label.en}</En>
-                    </dt>
+                <div key={field.label} className="flex justify-between gap-4 py-1.5">
+                    <dt className="text-sm text-ink-muted shrink-0">{field.label}</dt>
                     <dd className={`text-sm text-right break-all ${field.strong ? 'font-bold' : ''}`}>{field.value}</dd>
                 </div>
             ))}
@@ -40,19 +33,17 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
                 <div className="text-sm text-ink-muted leading-relaxed">
                     <p className="font-playfair text-2xl font-bold text-ink mb-1">{BUSINESS.tradingName}</p>
                     <p className="font-bold text-ink">{BUSINESS.legalName}</p>
-                    <p>No. SSM: {BUSINESS.registrationNo}</p>
+                    <p>SSM Reg. No.: {BUSINESS.registrationNo}</p>
                     {BUSINESS.addressLines.map((line) => (
                         <p key={line}>{line}</p>
                     ))}
                     <p>Tel/WhatsApp: {BUSINESS.phone}</p>
                 </div>
                 <div className="sm:text-right print:text-right">
-                    <h1 className="text-3xl font-bold tracking-[0.12em]">{doc.title.ms}</h1>
-                    <p className="text-xs tracking-[0.2em] text-ink-faint">{doc.title.en}</p>
+                    <h1 className="text-3xl font-bold tracking-[0.12em]">{doc.title}</h1>
                     <p className="text-sm font-bold mt-1">{doc.number}</p>
                     <p className={`inline-block mt-3 border-[1.5px] rounded px-2.5 py-1 text-xs font-bold leading-tight ${tone}`}>
-                        {doc.status.label.ms}
-                        <span className="block font-normal text-[10px]">{doc.status.label.en}</span>
+                        {doc.status.label}
                     </p>
                 </div>
             </header>
@@ -71,10 +62,8 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
 
             <dl className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-4 bg-[#F8F4EA] rounded-md px-4 py-3 mt-6">
                 {doc.stay.map((field) => (
-                    <div key={field.label.en}>
-                        <dt className="text-[11px] text-ink-faint">
-                            {field.label.ms} / {field.label.en}
-                        </dt>
+                    <div key={field.label}>
+                        <dt className="text-[11px] text-ink-faint">{field.label}</dt>
                         <dd className="font-bold">{field.value}</dd>
                     </div>
                 ))}
@@ -83,18 +72,17 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
             <table className="w-full mt-6 text-sm">
                 <thead>
                     <tr className="border-b border-ink text-left text-xs text-ink-muted">
-                        <th className="pb-2 pr-2 font-bold">Perkara<En>Description</En></th>
-                        <th className="pb-2 px-2 font-bold text-right">Kuantiti<En>Qty</En></th>
-                        <th className="pb-2 px-2 font-bold text-right hidden sm:table-cell print:table-cell">Harga seunit<En>Unit price</En></th>
-                        <th className="pb-2 pl-2 font-bold text-right">Amaun<En>Amount</En></th>
+                        <th className="pb-2 pr-2 font-bold">Description</th>
+                        <th className="pb-2 px-2 font-bold text-right">Qty</th>
+                        <th className="pb-2 px-2 font-bold text-right hidden sm:table-cell print:table-cell">Unit price</th>
+                        <th className="pb-2 pl-2 font-bold text-right">Amount</th>
                     </tr>
                 </thead>
                 <tbody>
                     {doc.items.map((item) => (
-                        <tr key={item.description.en} className="border-b border-[#E3DCCB] align-top">
+                        <tr key={item.description} className="border-b border-[#E3DCCB] align-top">
                             <td className="py-2.5 pr-2">
-                                <span className="font-bold">{item.description.ms}</span>{' '}
-                                <span className="text-ink-faint">/ {item.description.en}</span>
+                                <span className="font-bold">{item.description}</span>
                                 <span className="block text-xs text-ink-muted mt-0.5">{item.detail}</span>
                             </td>
                             <td className="py-2.5 px-2 text-right whitespace-nowrap">{item.quantity}</td>
@@ -105,11 +93,9 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
                 </tbody>
                 <tfoot>
                     {doc.totals.map((field) => (
-                        <tr key={field.label.en}>
+                        <tr key={field.label}>
                             <td colSpan={4} className="pt-3 text-right">
-                                <span className="text-ink-muted mr-4">
-                                    {field.label.ms} / {field.label.en}
-                                </span>
+                                <span className="text-ink-muted mr-4">{field.label}</span>
                                 <span className="text-lg font-bold whitespace-nowrap">{field.value}</span>
                             </td>
                         </tr>
@@ -121,7 +107,7 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
                 <div>
                     <SectionLabel label={doc.paymentsLabel} />
                     {doc.payments.length === 0 ? (
-                        <p className="text-sm text-ink-muted">Tiada bayaran lagi. / No payments yet.</p>
+                        <p className="text-sm text-ink-muted">No payments yet.</p>
                     ) : (
                         <table className="w-full text-sm">
                             <tbody>

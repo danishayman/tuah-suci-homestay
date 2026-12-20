@@ -28,12 +28,10 @@ const styles = StyleSheet.create({
     titleEn: { fontSize: 9, color: FAINT, letterSpacing: 2, marginTop: 2 },
     badge: { marginTop: 10, paddingVertical: 4, paddingHorizontal: 8, borderRadius: 3, borderWidth: 1.2 },
     badgeText: { fontFamily: 'Helvetica-Bold', fontSize: 8, textAlign: 'center' },
-    badgeEn: { fontSize: 6.5, textAlign: 'center', marginTop: 1 },
     rule: { height: 2, backgroundColor: GOLD, marginTop: 16, marginBottom: 16 },
     columns: { flexDirection: 'row', justifyContent: 'space-between', gap: 24 },
     column: { flex: 1 },
     sectionLabel: { fontFamily: 'Helvetica-Bold', fontSize: 7.5, color: MUTED, textTransform: 'uppercase', letterSpacing: 1, marginBottom: 5 },
-    sectionLabelEn: { fontFamily: 'Helvetica', color: FAINT },
     partyName: { fontFamily: 'Helvetica-Bold', fontSize: 11, marginBottom: 3 },
     partyLine: { color: MUTED, marginBottom: 1.5 },
     metaRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2.5 },
@@ -52,7 +50,6 @@ const styles = StyleSheet.create({
     colUnit: { width: 78, textAlign: 'right' },
     colAmount: { width: 82, textAlign: 'right' },
     headText: { fontFamily: 'Helvetica-Bold', fontSize: 7.5, color: MUTED },
-    headTextEn: { fontSize: 6.5, color: FAINT },
     itemDetail: { color: MUTED, fontSize: 8, marginTop: 2 },
     totalRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: 7 },
     totalLabel: { width: 160, textAlign: 'right', paddingRight: 12, color: MUTED },
@@ -68,20 +65,14 @@ const styles = StyleSheet.create({
 
 type TextStyle = Styles[string] | Styles[string][];
 
-function BilingualLabel({ label, style, enStyle }: { label: Label; style?: TextStyle; enStyle?: TextStyle }) {
-    return (
-        <Text style={style}>
-            {label.ms}
-            {'\n'}
-            <Text style={enStyle}>{label.en}</Text>
-        </Text>
-    );
+function HeadLabel({ label, style }: { label: Label; style?: TextStyle }) {
+    return <Text style={style}>{label}</Text>;
 }
 
 function MetaRow({ field }: { field: Field }) {
     return (
         <View style={styles.metaRow}>
-            <BilingualLabel label={field.label} style={styles.metaLabel} enStyle={styles.metaLabelEn} />
+            <Text style={styles.metaLabel}>{field.label}</Text>
             <Text style={field.strong ? [styles.metaValue, styles.strong] : styles.metaValue}>{field.value}</Text>
         </View>
     );
@@ -89,31 +80,28 @@ function MetaRow({ field }: { field: Field }) {
 
 function SectionLabel({ label }: { label: Label }) {
     return (
-        <Text style={styles.sectionLabel}>
-            {label.ms} <Text style={styles.sectionLabelEn}>/ {label.en}</Text>
-        </Text>
+        <Text style={styles.sectionLabel}>{label}</Text>
     );
 }
 
 export function DocumentPdf({ doc }: { doc: DocumentView }) {
     const tone = doc.status.paid ? PAID : DUE;
     return (
-        <Document title={`${doc.title.ms} ${doc.number} - ${BUSINESS.tradingName}`} author={BUSINESS.legalName} creator={BUSINESS.tradingName}>
+        <Document title={`${doc.title} ${doc.number} - ${BUSINESS.tradingName}`} author={BUSINESS.legalName} creator={BUSINESS.tradingName}>
             <Page size="A4" style={styles.page}>
                 <View style={styles.header}>
                     <View>
                         <Text style={styles.brand}>{BUSINESS.tradingName}</Text>
                         <Text style={styles.business}>
                             <Text style={styles.businessStrong}>{BUSINESS.legalName}</Text>
-                            {`\nNo. SSM: ${BUSINESS.registrationNo}\n${BUSINESS.addressLines.join('\n')}\nTel/WhatsApp: ${BUSINESS.phone}`}
+                            {`\nSSM Reg. No.: ${BUSINESS.registrationNo}\n${BUSINESS.addressLines.join('\n')}\nTel/WhatsApp: ${BUSINESS.phone}`}
                         </Text>
                     </View>
                     <View style={styles.titleBlock}>
-                        <Text style={styles.title}>{doc.title.ms}</Text>
-                        <Text style={styles.titleEn}>{doc.title.en}</Text>
+                        <Text style={styles.title}>{doc.title}</Text>
+                        <Text style={styles.titleEn}>{doc.number}</Text>
                         <View style={[styles.badge, { borderColor: tone }]}>
-                            <Text style={[styles.badgeText, { color: tone }]}>{doc.status.label.ms}</Text>
-                            <Text style={[styles.badgeEn, { color: tone }]}>{doc.status.label.en}</Text>
+                            <Text style={[styles.badgeText, { color: tone }]}>{doc.status.label}</Text>
                         </View>
                     </View>
                 </View>
@@ -129,17 +117,15 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
                     </View>
                     <View style={styles.column}>
                         {doc.meta.map((field) => (
-                            <MetaRow key={field.label.en} field={field} />
+                            <MetaRow key={field.label} field={field} />
                         ))}
                     </View>
                 </View>
 
                 <View style={styles.stay}>
                     {doc.stay.map((field) => (
-                        <View key={field.label.en} style={styles.stayCell}>
-                            <Text style={styles.metaLabelEn}>
-                                {field.label.ms} / {field.label.en}
-                            </Text>
+                        <View key={field.label} style={styles.stayCell}>
+                            <Text style={styles.metaLabelEn}>{field.label}</Text>
                             <Text style={styles.stayValue}>{field.value}</Text>
                         </View>
                     ))}
@@ -147,17 +133,15 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
 
                 <View style={styles.table}>
                     <View style={styles.tableHead}>
-                        <BilingualLabel label={{ ms: 'Perkara', en: 'Description' }} style={[styles.colDescription, styles.headText]} enStyle={styles.headTextEn} />
-                        <BilingualLabel label={{ ms: 'Kuantiti', en: 'Qty' }} style={[styles.colQuantity, styles.headText]} enStyle={styles.headTextEn} />
-                        <BilingualLabel label={{ ms: 'Harga seunit', en: 'Unit price' }} style={[styles.colUnit, styles.headText]} enStyle={styles.headTextEn} />
-                        <BilingualLabel label={{ ms: 'Amaun', en: 'Amount' }} style={[styles.colAmount, styles.headText]} enStyle={styles.headTextEn} />
+                        <HeadLabel label="Description" style={[styles.colDescription, styles.headText]} />
+                        <HeadLabel label="Qty" style={[styles.colQuantity, styles.headText]} />
+                        <HeadLabel label="Unit price" style={[styles.colUnit, styles.headText]} />
+                        <HeadLabel label="Amount" style={[styles.colAmount, styles.headText]} />
                     </View>
                     {doc.items.map((item) => (
-                        <View key={item.description.en} style={styles.tableRow}>
+                        <View key={item.description} style={styles.tableRow}>
                             <View style={styles.colDescription}>
-                                <Text style={styles.strong}>
-                                    {item.description.ms} <Text style={{ fontFamily: 'Helvetica', color: FAINT }}>/ {item.description.en}</Text>
-                                </Text>
+                                <Text style={styles.strong}>{item.description}</Text>
                                 <Text style={styles.itemDetail}>{item.detail}</Text>
                             </View>
                             <Text style={styles.colQuantity}>{item.quantity}</Text>
@@ -166,10 +150,8 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
                         </View>
                     ))}
                     {doc.totals.map((field) => (
-                        <View key={field.label.en} style={styles.totalRow}>
-                            <Text style={styles.totalLabel}>
-                                {field.label.ms} / {field.label.en}
-                            </Text>
+                        <View key={field.label} style={styles.totalRow}>
+                            <Text style={styles.totalLabel}>{field.label}</Text>
                             <Text style={styles.totalValue}>{field.value}</Text>
                         </View>
                     ))}
@@ -179,7 +161,7 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
                     <View style={styles.column}>
                         <SectionLabel label={doc.paymentsLabel} />
                         {doc.payments.length === 0 ? (
-                            <Text style={styles.note}>Tiada bayaran lagi. / No payments yet.</Text>
+                            <Text style={styles.note}>No payments yet.</Text>
                         ) : (
                             doc.payments.map((payment) => (
                                 <View key={payment.receiptNo} style={styles.paymentRow}>
@@ -194,10 +176,8 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
                     <View style={styles.summaryBox}>
                         <SectionLabel label={doc.summaryLabel} />
                         {doc.summary.map((field) => (
-                            <View key={field.label.en} style={styles.summaryRow}>
-                                <Text style={styles.metaLabel}>
-                                    {field.label.ms} <Text style={styles.metaLabelEn}>/ {field.label.en}</Text>
-                                </Text>
+                            <View key={field.label} style={styles.summaryRow}>
+                                <Text style={styles.metaLabel}>{field.label}</Text>
                                 <Text style={field.strong ? styles.strong : undefined}>{field.value}</Text>
                             </View>
                         ))}
@@ -214,10 +194,10 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
 
                 <View style={styles.footer} fixed>
                     <Text>
-                        {BUSINESS.legalName} - No. SSM {BUSINESS.registrationNo}
+                        {BUSINESS.legalName} - SSM Reg. No. {BUSINESS.registrationNo}
                     </Text>
                     <Text>
-                        {doc.title.ms} {doc.number}
+                        {doc.title} {doc.number}
                     </Text>
                 </View>
             </Page>

@@ -631,7 +631,7 @@ export default function BookingPage() {
                                     <span className="text-ink-muted font-montserrat">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                     <span className="text-2xl font-playfair font-bold text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     <span className="w-full text-sm text-ink-muted font-montserrat">
-                                        Bayar deposit RM{depositAmount} sekarang dan baki RM{balanceAmount.toLocaleString('ms-MY')} semasa check-in.
+                                        Bayar deposit RM{depositAmount} sekarang dan baki RM{balanceAmount.toLocaleString('ms-MY')} bila-bila masa sebelum atau pada hari check-in.
                                     </span>
                                 </div>
                             )}
@@ -842,7 +842,7 @@ export default function BookingPage() {
                                         <span className="text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                     <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-line">
-                                        <span className="text-ink-muted">Baki semasa check-in</span>
+                                        <span className="text-ink-muted">Baki (sebelum atau pada hari check-in)</span>
                                         <span className="text-ink">RM{balanceAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                     <div className="flex justify-between items-center pt-2 border-t border-dashed border-line">
@@ -864,11 +864,11 @@ export default function BookingPage() {
                                         <p>Kami akan menyimpan tarikh pilihan anda selama <strong>{HOLD_MINUTES} minit</strong> selepas anda menekan Bayar Deposit.</p>
                                         <p>
                                             Deposit RM{depositAmount} <strong>tidak akan dikembalikan</strong> jika tempahan dibatalkan.
-                                            Sila bayar baki RM{balanceAmount.toLocaleString('ms-MY')} secara online semasa check-in sebelum mengambil kunci.
+                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} boleh dibayar secara online bila-bila masa selepas tempahan disahkan, atau pada hari check-in sebelum mengambil kunci.
                                         </p>
                                         <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
-                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar bayaran balik</Link>
-                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Penghantaran pengesahan</Link>
+                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Refund Policy</Link>
+                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Shipping Policy</Link>
                                         </p>
                                     </div>
                                 </div>

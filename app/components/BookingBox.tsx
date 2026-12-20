@@ -11,7 +11,7 @@ import {
 import { ArrowRightIcon, WhatsAppIcon } from "./icons";
 import { WHATSAPP_URL } from "@/app/lib/content";
 
-const STRIP_NIGHTS = 14;
+const STRIP_NIGHTS = 28;
 
 const subscribeNever = () => () => {};
 
@@ -173,7 +173,7 @@ export default function BookingBox() {
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-                Deposit RM50 untuk 1 hingga 3 malam (tambah RM50 setiap malam lepas tu). Baki bayar online masa check-in. Check-in 3 PM, check-out 12 PM.
+                Deposit RM50 untuk 1 hingga 3 malam (tambah RM50 setiap malam lepas tu). Baki boleh bayar online bila-bila masa sebelum atau masa check-in. Check-in 3 PM, check-out 12 PM.
             </p>
         </section>
     );

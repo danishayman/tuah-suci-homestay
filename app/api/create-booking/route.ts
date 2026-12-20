@@ -73,7 +73,7 @@ export async function POST(request: Request) {
             return fail(`Tempoh maksimum ialah ${MAX_NIGHTS} malam.`, 400);
         }
         const totalAmountCents = totalNights * PRICE_PER_NIGHT_CENTS;
-        // Only the deposit is charged now; the balance is paid online from check-in day.
+        // Only the deposit is charged now; the balance can be paid online any time up to check-out day.
         const depositCents = depositFor(totalNights, totalAmountCents);
 
         // Free up dates held by abandoned checkouts, then check both sources of bookings.

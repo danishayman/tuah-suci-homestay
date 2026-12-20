@@ -56,6 +56,7 @@ export type PublicBooking = Pick<
     Booking,
     | 'id'
     | 'guest_name'
+    | 'guest_email'
     | 'guest_count'
     | 'check_in'
     | 'check_out'

@@ -61,7 +61,7 @@ export default function Faq() {
         },
         {
             question: "Adakah saya perlu membayar jumlah penuh semasa menempah?",
-            answer: "Tidak. Deposit ialah RM50 untuk penginapan 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Kami akan menolak deposit daripada jumlah bayaran. Sila bayar baki secara online pada hari check-in sebelum mengambil kunci.",
+            answer: "Tidak. Deposit ialah RM50 untuk penginapan 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Kami akan menolak deposit daripada jumlah bayaran. Baki boleh dibayar secara online bila-bila masa selepas tempahan disahkan, atau pada hari check-in sebelum mengambil kunci.",
         },
         {
             question: "Adakah deposit dikembalikan jika saya membatalkan tempahan?",

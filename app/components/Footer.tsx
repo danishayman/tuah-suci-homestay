@@ -122,8 +122,8 @@ export default function Footer() {
             </div>
             <div className="border-t border-white/10 px-4 pb-28 pt-5 text-center text-xs text-on-dark-muted lg:pb-5">
                 <nav aria-label="Dasar tempahan" className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
-                    {policyLinks.map(({ href, label }) => (
-                        <Link key={href} href={href} className="py-2 hover:text-white hover:underline">{label}</Link>
+                    {policyLinks.map(({ href, english }) => (
+                        <Link key={href} href={href} lang="en" className="py-2 hover:text-white hover:underline">{english}</Link>
                     ))}
                 </nav>
                 © {currentYear} Tuah Suci Homestay. Hak cipta terpelihara. · Created by{" "}

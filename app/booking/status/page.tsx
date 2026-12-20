@@ -10,6 +10,14 @@ import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
 
+const MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+
+/** 2027-01-02 -> 2 Jan 2027 */
+function dayMonthYear(ymd: string): string {
+    const [year, month, day] = ymd.split('-').map(Number);
+    return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
 type BookingDocument = { type: 'invoice' | 'receipt'; number: string; kind?: 'deposit' | 'balance' };
 
 const documentName = (doc: BookingDocument) =>
@@ -168,7 +176,7 @@ function BookingStatusContent() {
     else if (booking.payment_status === 'paid') {
         if (booking.balance_status === 'paid') view = 'fullyPaid';
         else if (returningFromBalance && pollsLeft > 0) view = 'balanceProcessing';
-        else if (balanceOpen) view = 'balanceDue';
+        else if (balanceOpen && todayInMalaysia() >= booking.check_in) view = 'balanceDue';
         else if (todayInMalaysia() > booking.check_out) view = 'balanceLate';
         else view = 'confirmed';
     }
@@ -209,7 +217,7 @@ function BookingStatusContent() {
     const isConfirmed = view === 'confirmed' || view === 'balanceDue' || view === 'balanceProcessing' || view === 'balanceLate' || view === 'fullyPaid';
     const balance = booking ? balanceDue(booking) : 0;
     const whatsappText = booking
-        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nCheck-in: ${booking.check_in}\nCheck-out: ${booking.check_out}\nBooking ID: ${booking.id}`
+        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nEmail: ${booking.guest_email}\nCheck-in: ${dayMonthYear(booking.check_in)}\nCheck-out: ${dayMonthYear(booking.check_out)}\nBooking ID: ${booking.id}`
         : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.';
 
     return (
@@ -242,8 +250,8 @@ function BookingStatusContent() {
                     <dl className="p-6 space-y-3">
                         {[
                             ['Nama', booking.guest_name],
-                            ['Check-in', booking.check_in],
-                            ['Check-out', booking.check_out],
+                            ['Check-in', dayMonthYear(booking.check_in)],
+                            ['Check-out', dayMonthYear(booking.check_out)],
                             ['Malam', `${booking.total_nights} malam`],
                             ['Tetamu', `${booking.guest_count} orang`],
                         ].map(([label, value]) => (
@@ -266,7 +274,7 @@ function BookingStatusContent() {
                                 <dt className="text-sm text-ink-muted font-montserrat">
                                     Baki
                                     {booking.balance_status !== 'paid' && (
-                                        <span className="block text-xs">Bayar online semasa check-in ({booking.check_in})</span>
+                                        <span className="block text-xs">Bayar online bila-bila masa sebelum atau pada hari check-in ({dayMonthYear(booking.check_in)})</span>
                                     )}
                                 </dt>
                                 <dd className="text-lg font-bold text-ink font-playfair text-right">
@@ -317,8 +325,13 @@ function BookingStatusContent() {
                         <button className="w-full underline" onClick={retry}>Semak status bayaran</button>
                     )}
 
-                    {view === 'balanceDue' && (
+                    {(view === 'balanceDue' || (view === 'confirmed' && balanceOpen && balance > 0)) && (
                         <>
+                            {view === 'confirmed' && (
+                                <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
+                                    Anda boleh membayar baki sekarang jika mahu. Ini tidak wajib: baki juga boleh dibayar pada hari check-in (<strong>{booking && dayMonthYear(booking.check_in)}</strong>) sebelum mengambil kunci. Kami akan menghantar pautan bayaran melalui email pada pagi hari check-in.
+                                </p>
+                            )}
                             {balanceError && (
                                 <div role="alert" className="bg-booked-soft border border-danger/30 text-danger px-4 py-3 rounded-lg text-sm font-montserrat">{balanceError}</div>
                             )}
@@ -332,12 +345,6 @@ function BookingStatusContent() {
                                 {startingBalance ? 'Memproses…' : `Bayar Baki — ${formatRM(balance)}`}
                             </button>
                         </>
-                    )}
-
-                    {view === 'confirmed' && balance > 0 && (
-                        <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
-                            Anda boleh membayar baki di sini pada <strong>{booking?.check_in}</strong>. Kami juga akan menghantar pautan bayaran melalui email pada pagi hari check-in.
-                        </p>
                     )}
 
                     {view === 'error' && (
