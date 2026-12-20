@@ -90,6 +90,17 @@ Telegram and email are each skipped if their variables are missing; the booking 
 2. **Google Calendar:** in Google Calendar > Settings > your homestay calendar > "Share with specific people", change the service account (`GOOGLE_CLIENT_EMAIL`) to **Make changes to events**. With read-only access the booking is still confirmed, but the Telegram message will warn that the calendar was not updated.
 3. **CHIP:** finish or cancel existing test checkouts in CHIP before switching keys. For confirmed test stays, set `payment_status` to `cancelled` and remove their date blocks from Google Calendar. Keep their payment records and receipts. Verify the live key and Brand ID in Vercel Production, then redeploy. Keep Preview and local development on the test key.
 
+## Google Sheets tracking
+
+Use a private Google Sheet to view website bookings, recorded deposits and balances, and invoice and receipt numbers. The **Summary**, **Bookings**, and **Payments** tabs refresh every five minutes while the sheet is closed. The first run imports historical rows. The app remains the system of record. The report includes guest names and omits contact details, IC numbers and checkout links. Calendar-only stays and payments recorded outside the app are outside this report. Gross receipts include money received on cancelled or refund-needed bookings and are before fees or refunds.
+
+1. Generate a dedicated random secret, for example with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set `BOOKING_REPORT_SECRET` in Vercel Production and deploy this version of the app.
+2. Open the tracker in Google Sheets. If you're setting up a new tracker, create a private blank sheet. Set **Share → General access** to **Restricted** before importing any records. Open **Extensions → Apps Script** and copy in [scripts/google-sheets-sync.gs](scripts/google-sheets-sync.gs). Under **Services → Add a service**, add **Google Sheets API**.
+3. In Apps Script **Project Settings → Script properties**, add `BOOKING_REPORT_URL` with the value `https://tuahsucihomestay.com/api/reports/google-sheets`. Add `BOOKING_REPORT_SECRET` with the same value you set in Vercel.
+4. Run `installBookingSync` once from the Apps Script editor and approve the requested Google permissions. It fills the three tabs and installs the five-minute trigger. Check **Summary → Last synced (MYT)** to confirm the first refresh. You can also run `syncBookingReport` for an immediate refresh.
+
+Keep sharing restricted and give other people Viewer access if needed. Editors of the spreadsheet can access the bound script and its properties. The three synced tabs are managed by the script, so put personal notes in a separate tab. To pause updates, delete the `syncBookingReport` trigger in Apps Script. To revoke access, rotate or remove the Vercel report secret and redeploy.
+
 ## Testing locally
 
 CHIP cannot call `localhost`, so no callback is sent in local development. After paying on the test checkout you are returned to the status page, which confirms the payment itself and triggers the same calendar entry and notifications. The same applies to the balance payment.
