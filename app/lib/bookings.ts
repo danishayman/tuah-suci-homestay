@@ -2,6 +2,7 @@ import { getSupabase, Booking, PublicBooking } from './supabase';
 import { createPurchase, getPurchase, ChipPurchase } from './chip';
 import { createBookingEvent, markBalancePaidInCalendar } from './calendar';
 import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
+import { issueReceipt, type Receipt } from './receipts';
 import { balanceDue, isBalanceWindowOpen, todayInMalaysia } from './pricing';
 import { chipCallbackUrl, statusUrl } from './site';
 
@@ -151,8 +152,23 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
     } catch (calendarError) {
         console.error(`Booking ${paid.id}: failed to create calendar event`, calendarError);
     }
-    await notifyBookingPaid(paid, calendarUpdated);
+    const issued = await tryIssueReceipt(paid, 'deposit');
+    if (issued) paid = issued.booking;
+    await notifyBookingPaid(paid, calendarUpdated, issued?.receipt ?? null);
     return paid;
+}
+
+/**
+ * Issues the receipt for a payment just confirmed. A failure must not undo the payment or
+ * stop the notifications, so it returns null and the morning job issues it later.
+ */
+async function tryIssueReceipt(booking: Booking, kind: 'deposit' | 'balance'): Promise<{ receipt: Receipt; booking: Booking } | null> {
+    try {
+        return await issueReceipt(booking, kind);
+    } catch (receiptError) {
+        console.error(`Booking ${booking.id}: failed to issue ${kind} receipt`, receiptError);
+        return null;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -192,7 +208,7 @@ export async function settleBalance(booking: Booking): Promise<Booking> {
     if (error) throw error;
     if (!data) return reload(booking.id, booking);
 
-    const paid = data as Booking;
+    let paid = data as Booking;
     let calendarUpdated = false;
     if (paid.calendar_event_id) {
         try {
@@ -202,7 +218,9 @@ export async function settleBalance(booking: Booking): Promise<Booking> {
             console.error(`Booking ${paid.id}: failed to mark balance paid in calendar`, calendarError);
         }
     }
-    await notifyBalancePaid(paid, calendarUpdated);
+    const issued = await tryIssueReceipt(paid, 'balance');
+    if (issued) paid = issued.booking;
+    await notifyBalancePaid(paid, calendarUpdated, issued?.receipt ?? null);
     return paid;
 }
 

@@ -3,11 +3,13 @@ import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance } from '@/app/lib/bookings';
 import { todayInMalaysia } from '@/app/lib/pricing';
 import { sendBalanceReminder, sendCheckInSummary } from '@/app/lib/notify';
+import { catchUpReceipts, type CatchUpResult } from '@/app/lib/receipt-catchup';
 
 /**
  * Runs every morning (vercel.json). For each confirmed booking checking in today:
  * emails the guest the link to pay the balance, once, and sends the owner a Telegram
- * summary of today's check-ins and whether each balance is paid.
+ * summary of today's check-ins and whether each balance is paid. It also issues and
+ * emails any receipt that failed when its payment was confirmed (receipt-catchup.ts).
  *
  * Vercel sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set.
  */
@@ -15,6 +17,15 @@ export async function GET(request: Request) {
     const secret = process.env.CRON_SECRET;
     if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Separate from the reminders, so a failure in one does not stop the other.
+    let receipts: CatchUpResult | { error: string };
+    try {
+        receipts = await catchUpReceipts();
+    } catch (receiptError) {
+        console.error('Receipt catch-up failed:', receiptError);
+        receipts = { error: 'failed' };
     }
 
     try {
@@ -53,7 +64,7 @@ export async function GET(request: Request) {
         }
 
         if (checkIns.length > 0) await sendCheckInSummary(today, checkIns);
-        return NextResponse.json({ date: today, checkIns: checkIns.length, emailed });
+        return NextResponse.json({ date: today, checkIns: checkIns.length, emailed, receipts });
     } catch (error) {
         console.error('Check-in reminder job failed:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });

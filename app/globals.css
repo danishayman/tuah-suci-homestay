@@ -132,3 +132,19 @@ body {
     animation: none;
   }
 }
+
+/* Invoices and receipts (/booking/receipt): one A4 sheet, colours kept when printed. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #ffffff;
+  }
+  .document-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-size: 12px;
+  }
+}

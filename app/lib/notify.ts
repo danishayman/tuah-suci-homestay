@@ -1,11 +1,11 @@
 import type { Booking } from './supabase';
+import type { Receipt } from './documents';
 import { balanceDue } from './pricing';
 import { statusUrl } from './site';
+import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
+import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
 
 const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
-
-const escapeHtml = (value: string) =>
-    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Turns HTML written for Telegram back into plain text, for the fallback send. */
 const htmlToPlainText = (html: string) =>
@@ -110,24 +110,6 @@ function balanceWhatsApp(booking: Booking): string {
     ].join('\n');
 }
 
-async function sendEmail(message: { to: string; bcc?: string; subject: string; html: string }): Promise<boolean> {
-    const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.EMAIL_FROM;
-    if (!apiKey || !from) return false;
-    try {
-        const response = await fetch('https://api.resend.com/emails', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ from, ...message }),
-        });
-        if (!response.ok) console.error('Resend error:', response.status, await response.text());
-        return response.ok;
-    } catch (error) {
-        console.error('Resend error:', error);
-        return false;
-    }
-}
-
 /**
  * The last 4 characters of the guest's IC (or passport) number, for checking their card
  * at key handover. Only this part is ever sent anywhere; the full number stays in the
@@ -168,28 +150,30 @@ function detailsTable(rows: [string, string][]): string {
     return `<table style="border-collapse:collapse">${cells}</table>`;
 }
 
-function payButton(booking: Booking, label: string): string {
-    return `<p style="margin:24px 0"><a href="${statusUrl(booking.id)}" style="background:#183B4E;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">${label}</a></p>`;
+const payButton = (booking: Booking, label: string) => buttonHtml(statusUrl(booking.id), label);
+
+/** The owner's line about the receipt: its number, or a warning that it is late. */
+function receiptLine(booking: Booking, receipt: Receipt | null, emailed: boolean): string {
+    if (!receipt) return '⚠️ Resit GAGAL dijana - akan dicuba semula esok pagi secara automatik.';
+    const invoice = booking.invoice_no ? `Invois ${escapeHtml(booking.invoice_no)}, ` : '';
+    return emailed
+        ? `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - telah diemel kepada tetamu.`
+        : `🧾 ${invoice}Resit ${escapeHtml(receipt.receipt_no)} - emel GAGAL, akan dicuba semula esok pagi.`;
 }
 
-const CONTACT = '<p>Sebarang pertanyaan, hubungi kami di WhatsApp: <a href="https://wa.me/60175240056">+60 17-524 0056</a>.</p>';
+/** Emails the guest a receipt, without letting a failure stop the owner's message. */
+async function tryReceiptEmail(send: () => Promise<boolean>, receiptNo: string): Promise<boolean> {
+    try {
+        return await send();
+    } catch (error) {
+        console.error(`Receipt ${receiptNo}: email failed`, error);
+        return false;
+    }
+}
 
-/** Tells the owner (Telegram) and the guest (email, owner on bcc) that a deposit is paid. */
-export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
+/** The plain confirmation, for when the receipt could not be issued yet. */
+function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     const balance = balanceDue(booking);
-    const ownerText = [
-        `✅ Tempahan baharu - DEPOSIT ${money(booking.deposit_amount)} DIBAYAR`,
-        '',
-        ...bookingLines(booking),
-        '',
-        ...(balance > 0 ? [`Baki ${money(balance)} dibayar dalam talian pada hari daftar masuk (${booking.check_in}).`] : []),
-        calendarUpdated
-            ? '📅 Kalendar telah dikemas kini.'
-            : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
-        '',
-        whatsAppLine(booking, `Hantar pengesahan kepada ${booking.guest_name} di WhatsApp`, confirmationWhatsApp(booking)),
-    ].join('\n');
-
     const rows: [string, string][] = [
         ['Nama', booking.guest_name],
         ['Daftar masuk', booking.check_in],
@@ -199,35 +183,60 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
         ['Jumlah', money(booking.total_amount)],
         ['Deposit dibayar', money(booking.deposit_amount)],
         ...(balance > 0 ? [['Baki', `${money(balance)} (pada hari daftar masuk)`] as [string, string]] : []),
-        ['ID tempahan', booking.id],
     ];
-
-    const balanceHtml =
-        balance > 0
-            ? `<p><strong>Baki ${money(balance)}</strong> perlu dibayar secara dalam talian pada hari daftar masuk (<strong>${booking.check_in}</strong>), sebelum kunci diserahkan. Butang pembayaran akan dibuka pada hari tersebut di halaman tempahan anda, dan kami akan menghantar peringatan melalui emel pada pagi itu.</p>
-${payButton(booking, 'Lihat tempahan saya')}
-<p style="color:#666;font-size:13px">Deposit ${money(booking.deposit_amount)} tidak akan dikembalikan sekiranya tempahan dibatalkan.</p>`
-            : '';
-
-    await Promise.all([
-        sendTelegram(ownerText),
-        sendEmail({
-            to: booking.guest_email,
-            bcc: process.env.OWNER_EMAIL || undefined,
-            subject: `Tempahan disahkan - Tuah Suci Homestay (${booking.check_in})`,
-            html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
+    return sendEmail({
+        to: booking.guest_email,
+        bcc: process.env.OWNER_EMAIL || undefined,
+        subject: `Tempahan disahkan - Tuah Suci Homestay (${booking.check_in})`,
+        html: `<div style="font-family:Arial,sans-serif;color:#183B4E">
 <h2>Tempahan anda telah disahkan</h2>
-<p>Terima kasih kerana menempah Tuah Suci Homestay. Deposit anda telah diterima dan tarikh anda telah dikhaskan.</p>
+<p>Terima kasih kerana menempah Tuah Suci Homestay. Deposit anda telah diterima dan tarikh anda telah dikhaskan. Resit dan invois rasmi akan dihantar dalam emel berasingan.</p>
 ${detailsTable(rows)}
-${balanceHtml}
-${CONTACT}
+${balance > 0 ? `<p><strong>Baki ${money(balance)}</strong> perlu dibayar secara dalam talian pada hari daftar masuk (<strong>${booking.check_in}</strong>), sebelum kunci diserahkan.</p>` : ''}
+${payButton(booking, 'Lihat tempahan saya')}
+${CONTACT_HTML}
 </div>`,
-        }),
-    ]);
+    });
 }
 
-/** Tells the owner the balance is paid, so the keys can be handed over. */
-export async function notifyBalancePaid(booking: Booking, calendarUpdated: boolean): Promise<void> {
+/**
+ * Deposit paid: emails the guest the confirmation with the deposit receipt and invoice
+ * (owner on bcc), then tells the owner on Telegram. `receipt` is null if it could not be
+ * issued; the guest then gets a plain confirmation and the morning job issues it later.
+ */
+export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean, receipt: Receipt | null): Promise<void> {
+    const emailed = receipt
+        ? await tryReceiptEmail(() => sendDepositReceiptEmail(booking, receipt), receipt.receipt_no)
+        : false;
+    if (!receipt || !emailed) {
+        // Without the receipt email the guest still needs to know the booking is confirmed.
+        // (With a receipt, the morning job re-sends the full email as well.)
+        await plainConfirmationEmail(booking);
+    }
+
+    const balance = balanceDue(booking);
+    await sendTelegram(
+        [
+            `✅ Tempahan baharu - DEPOSIT ${money(booking.deposit_amount)} DIBAYAR`,
+            '',
+            ...bookingLines(booking),
+            '',
+            ...(balance > 0 ? [`Baki ${money(balance)} dibayar dalam talian pada hari daftar masuk (${booking.check_in}).`] : []),
+            calendarUpdated
+                ? '📅 Kalendar telah dikemas kini.'
+                : '⚠️ Kalendar GAGAL dikemas kini - sila tanda tarikh ini secara manual.',
+            receiptLine(booking, receipt, emailed),
+            '',
+            whatsAppLine(booking, `Hantar pengesahan kepada ${booking.guest_name} di WhatsApp`, confirmationWhatsApp(booking)),
+        ].join('\n')
+    );
+}
+
+/** Balance paid: emails the guest the final receipt, and tells the owner the keys can be handed over. */
+export async function notifyBalancePaid(booking: Booking, calendarUpdated: boolean, receipt: Receipt | null): Promise<void> {
+    const emailed = receipt
+        ? await tryReceiptEmail(() => sendBalanceReceiptEmail(booking, receipt), receipt.receipt_no)
+        : false;
     await sendTelegram(
         [
             `💰 BAKI DIBAYAR - ${escapeHtml(booking.guest_name)} boleh ambil kunci`,
@@ -235,6 +244,7 @@ export async function notifyBalancePaid(booking: Booking, calendarUpdated: boole
             ...bookingLines(booking),
             '',
             calendarUpdated ? '📅 Kalendar telah dikemas kini.' : '⚠️ Kalendar tidak dikemas kini.',
+            receiptLine(booking, receipt, emailed),
         ].join('\n')
     );
 }
@@ -255,7 +265,7 @@ ${detailsTable([
     ['Daftar keluar', booking.check_out],
     ['Baki', money(balance)],
 ])}
-${CONTACT}
+${CONTACT_HTML}
 </div>`,
     });
 }

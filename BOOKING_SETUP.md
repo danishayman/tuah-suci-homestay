@@ -12,10 +12,24 @@ Guests pay in two parts, both online through CHIP:
 3. Both of those ask CHIP's API directly whether the purchase is paid (`settleBooking` in `app/lib/bookings.ts`). The first one to see `paid` marks the booking paid (`payment_status = 'paid'` means the deposit is paid and the dates are secured), then:
    - adds an all-day `TEMPAHAN - <name>` event to Google Calendar,
    - sends you a Telegram message,
-   - emails the guest a confirmation with the balance due and a link to their booking page (you on bcc).
+   - issues the booking's invoice (`INV-2026-0001`) and a receipt for the deposit (`RCP-2026-0001`),
+   - emails the guest a confirmation with both documents shown in the email and attached as PDFs, the balance due, and a link to their booking page (you on bcc).
 4. Unpaid holds are released the next time someone asks for overlapping dates, or when the guest's status page is opened after the hold ends.
 5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): the guest is emailed a link to pay the balance, and you get a Telegram list of today's check-ins showing who has paid.
-6. On the guest's booking page, a **Bayar Baki** button works from check-in day until check-out day. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- LUNAS`, and you get a Telegram message that the guest can collect the keys. The guest's page then shows **Bayaran Penuh Diterima**.
+6. On the guest's booking page, a **Bayar Baki** button works from check-in day until check-out day. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- LUNAS`, you get a Telegram message that the guest can collect the keys, and the guest is emailed the final receipt (shown and attached as a PDF, you on bcc). The guest's page then shows **Bayaran Penuh Diterima**.
+
+## Invoices and receipts
+
+Every stay gets one invoice, numbered when the deposit is paid, and every payment gets a receipt: `INV-2026-0001`, `RCP-2026-0001`, and so on. Numbers run in order with no gaps and restart at 0001 each year (Malaysia time). They are issued by the `issue_receipt` database function, which never gives the same payment two numbers.
+
+- **Business details** printed on them (registered name, SSM number, address, phone) are in `app/lib/business.ts`. Change them there if the SSM registration or phone number changes. Renew the SSM registration each year before it expires.
+- **Printable page:** `/booking/receipt?id=<booking id>&no=<number>`, with Print and Download PDF buttons. The guest's booking page lists all their documents. As with the booking page, the booking id in the link is what gives access.
+- **PDF:** `/api/receipt-pdf?id=<booking id>&no=<number>` (made with `@react-pdf/renderer`).
+- **If a receipt or its email fails** when a payment is confirmed, the guest still gets a plain confirmation, your Telegram message says so, and the morning job (`/api/cron/checkin-reminders`) issues and emails it the next day. It retries for 7 days.
+- CHIP's own payment receipt is turned off (`send_receipt: false`), so guests get only these.
+- The documents are receipts for the guest, not LHDN e-Invoices.
+
+Supabase is the source of truth for online bookings. Google Calendar mirrors them and is where you block dates by hand: any event whose title contains `BOOKED` or `TEMPAHAN` blocks those nights.
 
 Supabase is the source of truth for online bookings. Google Calendar mirrors them and is where you block dates by hand: any event whose title contains `BOOKED` or `TEMPAHAN` blocks those nights.
 
@@ -35,7 +49,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `TELEGRAM_CHAT_ID` | Send your new bot any message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id` |
 | `RESEND_API_KEY` | resend.com > API Keys |
 | `EMAIL_FROM` | e.g. `Tuah Suci Homestay <tempahan@yourdomain.com>`. The domain must be verified in Resend. |
-| `OWNER_EMAIL` | Optional. Gets a bcc of every guest confirmation. |
+| `OWNER_EMAIL` | Optional. Gets a bcc of every guest confirmation and receipt email. |
 | `CRON_SECRET` | Any long random string (e.g. from a password generator). Vercel sends it to the check-in reminder job; without it the job refuses to run. Set it in Vercel only. |
 
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` is not used and can be removed.
@@ -45,6 +59,7 @@ Telegram and email are each skipped if their variables are missing; the booking 
 ## One-time steps
 
 1. **Database:** on a new Supabase project, run `supabase/supabase-schema.sql` in the SQL Editor. If the `bookings` table already exists from before the deposit change, run `supabase/migration-deposit.sql` instead (existing bookings are marked fully paid). Row Level Security is on with no policies, so the public key cannot read or edit bookings.
+   **Receipts:** if the database existed before invoices and receipts were added, run `supabase/migration-receipts.sql` once, **before deploying** the code that uses it. It gives bookings already paid their invoice and receipt numbers, in the order they were paid, without emailing anyone. It is safe to run again.
 2. **Google Calendar:** in Google Calendar > Settings > your homestay calendar > "Share with specific people", change the service account (`GOOGLE_CLIENT_EMAIL`) to **Make changes to events**. With read-only access the booking is still confirmed, but the Telegram message will warn that the calendar was not updated.
 3. **CHIP:** test with the test secret key first, then switch `CHIP_SECRET_KEY` to the live key.
 

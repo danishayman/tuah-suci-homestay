@@ -45,6 +45,8 @@ export type Booking = {
     balance_checkout_url: string | null;
     balance_paid_at: string | null;
     balance_reminder_sent_at: string | null;
+    invoice_no: string | null;
+    invoice_issued_at: string | null;
     created_at: string;
     updated_at: string;
 };

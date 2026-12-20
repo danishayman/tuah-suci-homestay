@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/bookings';
 import { isBalanceWindowOpen } from '@/app/lib/pricing';
+import { getReceipts } from '@/app/lib/receipts';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,9 +30,24 @@ export async function GET(request: Request) {
             console.error(`Booking ${id}: could not check payment with CHIP`, settleError);
         }
 
+        // Invoice and receipt numbers, for links to their printable pages and PDFs.
+        let documents: { type: 'invoice' | 'receipt'; number: string; kind?: string }[] = [];
+        if (booking.invoice_no) {
+            try {
+                const receipts = await getReceipts(booking.id);
+                documents = [
+                    { type: 'invoice', number: booking.invoice_no },
+                    ...receipts.map((r) => ({ type: 'receipt' as const, number: r.receipt_no, kind: r.kind })),
+                ];
+            } catch (receiptsError) {
+                console.error(`Booking ${id}: could not load receipts`, receiptsError);
+            }
+        }
+
         return NextResponse.json(
             {
                 booking: toPublicBooking(booking),
+                documents,
                 checkoutUrl: booking.payment_status === 'pending' ? booking.checkout_url : null,
                 balanceOpen:
                     booking.payment_status === 'paid' &&

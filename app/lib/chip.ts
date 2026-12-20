@@ -52,7 +52,8 @@ export async function createPurchase(params: {
             brand_id: brandId,
             reference: params.reference,
             platform: 'web',
-            send_receipt: true,
+            // Guests get our own invoice and receipts (app/lib/receipt-email.ts), not CHIP's.
+            send_receipt: false,
             client: { email: params.email, full_name: params.fullName },
             purchase: {
                 currency: 'MYR',

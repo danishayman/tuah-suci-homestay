@@ -6,3 +6,11 @@ export const statusUrl = (bookingId: string) => `${BASE_URL}/booking/status?id=$
 
 /** CHIP only calls public https URLs. Locally, the status page confirms payments instead. */
 export const chipCallbackUrl = () => (BASE_URL.startsWith('https://') ? `${BASE_URL}/api/chip-callback` : undefined);
+
+/** The printable page of one invoice or receipt. The booking id is the access token. */
+export const documentUrl = (bookingId: string, number: string) =>
+    `${BASE_URL}/booking/receipt?id=${bookingId}&no=${encodeURIComponent(number)}`;
+
+/** The PDF of one invoice or receipt, as a download. */
+export const documentPdfUrl = (bookingId: string, number: string) =>
+    `${BASE_URL}/api/receipt-pdf?id=${bookingId}&no=${encodeURIComponent(number)}`;

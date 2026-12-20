@@ -9,6 +9,11 @@ import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
 
+type BookingDocument = { type: 'invoice' | 'receipt'; number: string; kind?: 'deposit' | 'balance' };
+
+const documentName = (doc: BookingDocument) =>
+    doc.type === 'invoice' ? 'Invois' : doc.kind === 'balance' ? 'Resit baki' : 'Resit deposit';
+
 type View =
     | 'loading'
     | 'confirmed'
@@ -98,6 +103,7 @@ function BookingStatusContent() {
 
     const [booking, setBooking] = useState<PublicBooking | null>(null);
     const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+    const [documents, setDocuments] = useState<BookingDocument[]>([]);
     const [balanceOpen, setBalanceOpen] = useState(false);
     const [startingBalance, setStartingBalance] = useState(false);
     const [balanceError, setBalanceError] = useState<string | null>(null);
@@ -122,6 +128,7 @@ function BookingStatusContent() {
                     const data = await response.json();
                     setBooking(data.booking);
                     setCheckoutUrl(data.checkoutUrl);
+                    setDocuments(Array.isArray(data.documents) ? data.documents : []);
                     setBalanceOpen(Boolean(data.balanceOpen));
                     status = data.booking.payment_status;
                     if (returningFromBalance && status === 'paid' && data.booking.balance_status === 'unpaid') {
@@ -269,6 +276,36 @@ function BookingStatusContent() {
                             </div>
                         )}
                     </dl>
+                )}
+
+                {/* Invoice and receipts */}
+                {isConfirmed && documents.length > 0 && (
+                    <section className="px-6 pb-6" aria-labelledby="documents-heading">
+                        <h2 id="documents-heading" className="text-sm font-bold text-ink font-montserrat mb-2">
+                            Invois & Resit
+                        </h2>
+                        <ul className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+                            {documents.map((doc) => {
+                                const query = `id=${encodeURIComponent(bookingId!)}&no=${encodeURIComponent(doc.number)}`;
+                                return (
+                                    <li key={doc.number} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                                        <span className="text-sm font-montserrat min-w-0">
+                                            <span className="block text-ink-muted text-xs">{documentName(doc)}</span>
+                                            <span className="font-semibold text-ink">{doc.number}</span>
+                                        </span>
+                                        <span className="flex gap-3 shrink-0 text-sm font-montserrat font-semibold">
+                                            <Link href={`/booking/receipt?${query}`} className="text-brand hover:underline">
+                                                Lihat
+                                            </Link>
+                                            <a href={`/api/receipt-pdf?${query}`} download className="text-brand hover:underline">
+                                                PDF
+                                            </a>
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </section>
                 )}
 
                 {/* Actions */}
