@@ -13,7 +13,7 @@ export default function Overview() {
     return (
         <section aria-labelledby="page-title" className="pt-5 lg:pt-8">
             <h1 id="page-title" className="font-playfair text-[28px] font-extrabold leading-[1.12] text-ink text-balance sm:text-4xl">
-                Homestay dengan private pool di tepi sawah Kedah
+                Homestay dengan private pool di tepi sawah Pokok Sena, Kedah
             </h1>
             <p className="mt-2 text-sm font-semibold text-ink-muted sm:text-base">
                 Tuah Suci Homestay · Pokok Sena, Kedah · 25 min ke bandar Alor Setar
