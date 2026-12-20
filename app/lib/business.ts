@@ -8,8 +8,7 @@ export const BUSINESS = {
     addressLines: ['124 Kampung Teluk Jamat', '06400 Pokok Sena, Kedah'],
     phone: '+60 17-524 0056',
     whatsAppNumber: '60175240056',
-    // Keep the current public inbox until the domain mailbox can receive mail.
-    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || 'mohdnazet1@gmail.com',
+    supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || 'support@tuahsucihomestay.com',
 } as const;
 
 export const whatsAppUrl = `https://wa.me/${BUSINESS.whatsAppNumber}`;

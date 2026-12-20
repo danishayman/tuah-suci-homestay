@@ -57,7 +57,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `TELEGRAM_CHAT_ID` | Send your new bot any message, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id` |
 | `RESEND_API_KEY` | resend.com > API Keys |
 | `EMAIL_FROM` | `Tuah Suci Homestay <booking@tuahsucihomestay.com>` after verifying the domain in Resend. |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | `support@tuahsucihomestay.com` after testing delivery. Public contact and Reply-To for guest email. Defaults to the current website Gmail address. |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional override for the public contact and Reply-To address for guest email. Defaults to `support@tuahsucihomestay.com`. |
 | `OWNER_EMAIL` | `admin@tuahsucihomestay.com` after testing delivery. Optional private BCC on guest confirmations and receipts. Keep this server-side. |
 | `CRON_SECRET` | Any long random string (e.g. from a password generator). Vercel sends it to the check-in reminder job; without it the job refuses to run. Set it in Vercel only. |
 
