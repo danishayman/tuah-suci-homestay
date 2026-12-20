@@ -112,7 +112,7 @@ export function DocumentPdf({ doc }: { doc: DocumentView }) {
                     <View style={styles.column}>
                         <SectionLabel label={doc.partyLabel} />
                         <Text style={styles.partyName}>{doc.party.name}</Text>
-                        <Text style={styles.partyLine}>{doc.party.email}</Text>
+                        {doc.party.email ? <Text style={styles.partyLine}>{doc.party.email}</Text> : null}
                         <Text style={styles.partyLine}>{doc.party.phone}</Text>
                     </View>
                     <View style={styles.column}>

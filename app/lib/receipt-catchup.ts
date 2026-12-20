@@ -80,6 +80,7 @@ export async function catchUpReceipts(now: Date = new Date()): Promise<CatchUpRe
         try {
             const { data, error } = await db.from('bookings').select('*').eq('id', receipt.booking_id).single();
             if (error) throw error;
+            if (!data.guest_email) continue;
             if (await sendReceiptEmail(data as Booking, receipt)) result.emailed += 1;
             else result.failed += 1;
         } catch (error) {

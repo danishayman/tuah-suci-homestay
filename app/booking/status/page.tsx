@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import HoldNotice, { type ActiveHold } from '@/app/components/HoldNotice';
 import Link from 'next/link';
 import type { PublicBooking } from '@/app/lib/supabase';
 import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
 import { formatDate } from '@/app/lib/dateFormat';
+import { bookingDocumentPath, bookingStatusPath, normalizeBookingId } from '@/app/lib/site';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
@@ -29,6 +30,7 @@ type View =
     | 'expired'
     | 'cancelled'
     | 'refund'
+    | 'access'
     | 'notfound'
     | 'error';
 
@@ -83,6 +85,11 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         message: 'Kami dah terima bayaran, tapi tetamu lain dah tempah tarikh tu. Kami akan pulangkan bayaran tu.',
         tone: 'bg-danger',
     },
+    access: {
+        title: 'Akses tempahan',
+        message: 'Buka pautan ini dalam pelayar yang digunakan semasa tempahan. Jika perlu, WhatsApp kami untuk semak bayaran atau dapatkan resit.',
+        tone: 'bg-brand',
+    },
     notfound: {
         title: 'Tempahan tak dijumpai',
         message: 'Semak semula link tempahan atau WhatsApp kami.',
@@ -104,12 +111,28 @@ function Spinner() {
     );
 }
 
-function BookingStatusContent() {
+function BookingStatusRoute() {
     const searchParams = useSearchParams();
-    const bookingId = searchParams.get('id');
-    // Set on the return link from the balance checkout, so we wait for that payment to confirm.
+    const router = useRouter();
+    const id = normalizeBookingId(searchParams.get('id'));
+    const legacyId = normalizeBookingId(searchParams.get('token')?.split('.', 1)[0]);
+    const document = searchParams.get('document');
     const returningFromBalance = searchParams.get('baki') === '1';
 
+    useEffect(() => {
+        if (legacyId) router.replace(bookingStatusPath(id ?? legacyId, document ?? undefined));
+    }, [document, id, legacyId, router]);
+
+    if (legacyId) return <Spinner />;
+    return <BookingStatusContent key={id} id={id} document={document} returningFromBalance={returningFromBalance} />;
+}
+
+function BookingStatusContent({ id, document, returningFromBalance }: {
+    id: string | null;
+    document: string | null;
+    returningFromBalance: boolean;
+}) {
+    const [sessionUnavailable, setSessionUnavailable] = useState(false);
     const [booking, setBooking] = useState<PublicBooking | null>(null);
     const [hold, setHold] = useState<ActiveHold | null>(null);
     const [documents, setDocuments] = useState<BookingDocument[]>([]);
@@ -123,7 +146,7 @@ function BookingStatusContent() {
 
     // The payment state always comes from the server, never from the URL.
     useEffect(() => {
-        if (!bookingId) return;
+        if (!id) return;
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout>;
         let remaining = MAX_POLLS;
@@ -131,10 +154,15 @@ function BookingStatusContent() {
         async function load() {
             let status: string | null = null;
             try {
-                const response = await fetch(`/api/booking-status?id=${encodeURIComponent(bookingId!)}`, { cache: 'no-store' });
+                const response = await fetch(`/api/booking-status?id=${encodeURIComponent(id!)}`, { cache: 'no-store' });
                 if (cancelled) return;
                 if (response.ok) {
+                    if (document) {
+                        window.location.replace(bookingDocumentPath(id!, document));
+                        return;
+                    }
                     const data = await response.json();
+                    if (cancelled) return;
                     setBooking(data.booking);
                     setHold(data.hold);
                     setDocuments(Array.isArray(data.documents) ? data.documents : []);
@@ -143,6 +171,10 @@ function BookingStatusContent() {
                     if (returningFromBalance && status === 'paid' && data.booking.balance_status === 'unpaid') {
                         status = 'balance_pending';
                     }
+                } else if (response.status === 401) {
+                    status = 'access';
+                    setBooking(null);
+                    setSessionUnavailable(true);
                 } else if (response.status === 404 || response.status === 400) {
                     status = 'notfound';
                     setNotFound(true);
@@ -165,10 +197,11 @@ function BookingStatusContent() {
             cancelled = true;
             clearTimeout(timer);
         };
-    }, [bookingId, attempt, returningFromBalance]);
+    }, [id, document, attempt, returningFromBalance]);
 
     let view: View;
-    if (!bookingId) view = 'notfound';
+    if (!id) view = 'notfound';
+    else if (sessionUnavailable) view = 'access';
     else if (notFound) view = 'notfound';
     else if (!loaded) view = 'loading';
     // No answer yet: keep showing progress while retries remain, then admit the check failed.
@@ -200,14 +233,19 @@ function BookingStatusContent() {
             const response = await fetch('/api/pay-balance', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: bookingId }),
+                body: JSON.stringify({ id }),
             });
             const data = await response.json().catch(() => ({}));
             if (response.ok && data.paymentUrl) {
                 window.location.href = data.paymentUrl;
                 return;
             }
-            setBalanceError(data.error || 'Tak dapat mulakan bayaran. Cuba lagi ya.');
+            if (response.status === 401) {
+                setBooking(null);
+                setSessionUnavailable(true);
+            } else {
+                setBalanceError(data.error || 'Tak dapat mulakan bayaran. Cuba lagi ya.');
+            }
         } catch {
             setBalanceError('Semak sambungan internet dan cuba lagi.');
         }
@@ -218,8 +256,9 @@ function BookingStatusContent() {
     const isConfirmed = view === 'confirmed' || view === 'balanceDue' || view === 'balanceProcessing' || view === 'balanceLate' || view === 'fullyPaid';
     const balance = booking ? balanceDue(booking) : 0;
     const whatsappText = booking
-        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nE-mel: ${booking.guest_email}\nCheck-in: ${formatDate(booking.check_in)}\nCheck-out: ${formatDate(booking.check_out)}\nID tempahan: ${booking.id}`
-        : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.';
+        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nCheck-in: ${formatDate(booking.check_in)}\nCheck-out: ${formatDate(booking.check_out)}\nID tempahan: ${booking.id}`
+        : id ? `Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.\nID tempahan: ${id}`
+            : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.';
 
     return (
         <div className="min-h-screen bg-cream flex items-center justify-center p-4">
@@ -290,14 +329,13 @@ function BookingStatusContent() {
                 )}
 
                 {/* Invoice and receipts */}
-                {isConfirmed && documents.length > 0 && (
+                {isConfirmed && id && documents.length > 0 && (
                     <section className="px-6 pb-6" aria-labelledby="documents-heading">
                         <h2 id="documents-heading" className="text-sm font-bold text-ink font-montserrat mb-2">
                             Invois dan Resit
                         </h2>
                         <ul className="divide-y divide-line border border-line rounded-lg">
                             {documents.map((doc) => {
-                                const query = `id=${encodeURIComponent(bookingId!)}&no=${encodeURIComponent(doc.number)}`;
                                 return (
                                     <li key={doc.number} className="flex items-center justify-between gap-3 px-3 py-2.5">
                                         <span className="text-sm font-montserrat min-w-0">
@@ -305,10 +343,10 @@ function BookingStatusContent() {
                                             <span className="font-semibold text-ink">{doc.number}</span>
                                         </span>
                                         <span className="flex gap-3 shrink-0 text-sm font-montserrat font-semibold">
-                                            <Link href={`/booking/receipt?${query}`} className="text-brand hover:underline">
+                                            <Link href={bookingDocumentPath(id, doc.number)} className="text-brand hover:underline">
                                                 Lihat
                                             </Link>
-                                            <a href={`/api/receipt-pdf?${query}`} download className="text-brand hover:underline">
+                                            <a href={bookingDocumentPath(id, doc.number, true)} download className="text-brand hover:underline">
                                                 PDF
                                             </a>
                                         </span>
@@ -330,7 +368,7 @@ function BookingStatusContent() {
                         <>
                             {view === 'confirmed' && (
                                 <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
-                                    Baki bayaran boleh dijelaskan mulai sekarang hingga hari daftar masuk (<strong>{booking && formatDate(booking.check_in)}</strong>), sebelum pengambilan kunci. Pautan pembayaran akan dihantar melalui e-mel pada pagi hari daftar masuk.
+                                    Baki bayaran boleh dijelaskan mulai sekarang hingga hari daftar masuk (<strong>{booking && formatDate(booking.check_in)}</strong>), sebelum pengambilan kunci. {booking?.guest_email && 'Pautan pembayaran akan dihantar melalui e-mel pada pagi hari daftar masuk.'}
                                 </p>
                             )}
                             {balanceError && (
@@ -372,7 +410,7 @@ function BookingStatusContent() {
                         </Link>
                     )}
 
-                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'notfound' || view === 'error') && (
+                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'access' || view === 'notfound' || view === 'error') && (
                         <a
                             href={`https://wa.me/60175240056?text=${encodeURIComponent(whatsappText)}`}
                             target="_blank"
@@ -398,7 +436,7 @@ function BookingStatusContent() {
 export default function BookingStatusPage() {
     return (
         <Suspense fallback={<Spinner />}>
-            <BookingStatusContent />
+            <BookingStatusRoute />
         </Suspense>
     );
 }

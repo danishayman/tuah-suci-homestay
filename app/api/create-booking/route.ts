@@ -1,18 +1,18 @@
-import { createHash } from 'node:crypto';
 import { HOLD_COOKIE, HOLD_MINUTES } from '@/app/lib/hold';
 import { after, NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { cancelPurchase, createPurchase, isClosedUnpaidPurchase } from '@/app/lib/chip';
 import { addHoldEvent, isBlockedInCalendar } from '@/app/lib/calendar';
 import {
-    chipCallbackUrl,
     depositFor,
     findActiveBookings,
     releaseStaleHolds,
-    statusUrl,
     MAX_NIGHTS,
     PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
+import { bookingStatusUrl, chipCallbackUrl } from '@/app/lib/site';
+import { INITIAL_BOOKING_ACCESS_VERSION, issueBookingSession, setBookingSession } from '@/app/lib/booking-access';
+import { allowRequest, requestSource } from '@/app/lib/request-limits';
 import { MAX_GUESTS, todayInMalaysia } from '@/app/lib/pricing';
 import { formatDate, parseIsoDate } from '@/app/lib/dateFormat';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,19 +25,22 @@ export async function POST(request: Request) {
         const body = await request.json();
         const guestName = String(body.guestName ?? '').trim();
         const guestPhone = String(body.guestPhone ?? '').trim();
-        const guestEmail = String(body.guestEmail ?? '').trim();
-        const guestIc = String(body.guestIc ?? '').trim();
+        const guestEmail = typeof body.guestEmail === 'string' ? body.guestEmail.trim() || null : null;
+        const guestIc = typeof body.guestIc === 'string' ? body.guestIc : '';
         const guestCount = Number(body.guestCount);
         const checkIn: string = body.checkIn;
         const checkOut: string = body.checkOut;
 
-        if (!guestName || !guestPhone || !guestEmail || !guestIc || !checkIn || !checkOut) {
+        if (!guestName || !guestPhone || !guestIc || !checkIn || !checkOut) {
             return fail('Isi semua bahagian wajib dulu ya.', 400);
         }
-        if (guestName.length > 100 || guestIc.length > 20 || guestEmail.length > 254) {
+        if (!/^\d{1,20}$/.test(guestIc)) {
+            return fail('Masukkan nombor IC menggunakan angka sahaja.', 400);
+        }
+        if (guestName.length > 100 || (guestEmail && guestEmail.length > 254)) {
             return fail('Maklumat terlalu panjang. Cuba pendekkan sikit.', 400);
         }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
+        if (guestEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail)) {
             return fail('Semak semula alamat e-mel.', 400);
         }
         const phoneDigits = guestPhone.replace(/\D/g, '').length;
@@ -69,6 +72,15 @@ export async function POST(request: Request) {
         // Only the deposit is charged now; the balance can be paid online any time up to check-out day.
         const depositCents = depositFor(totalNights, totalAmountCents);
 
+        const source = requestSource(request);
+        if (!(await allowRequest('checkout', source))) {
+            return fail('Dah terlalu banyak percubaan. Cuba lagi nanti atau WhatsApp kami.', 429);
+        }
+
+        // Generate the reference and validate signing configuration before creating a hold or purchase.
+        const id = crypto.randomUUID();
+        const session = issueBookingSession(id, INITIAL_BOOKING_ACCESS_VERSION, checkOut);
+
         // Free up dates held by abandoned checkouts, then check both sources of bookings.
         await releaseStaleHolds(checkIn, checkOut);
         if ((await findActiveBookings(checkIn, checkOut)).length > 0) {
@@ -80,11 +92,10 @@ export async function POST(request: Request) {
 
         const db = getSupabase();
         const holdExpiresAt = new Date((Math.floor(Date.now() / 1000) + HOLD_MINUTES * 60) * 1000);
-        const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() : null;
-        const source = ip ? createHash('sha256').update(ip).digest('hex') : null;
         const { data, error: insertError } = await db
             .from('bookings')
             .insert({
+                id,
                 ...(source ? { hold_source: source } : {}),
                 guest_name: guestName,
                 guest_phone: guestPhone,
@@ -126,7 +137,7 @@ export async function POST(request: Request) {
                 productName: `Tuah Suci Homestay - deposit ${totalNights} malam (${formatDate(checkIn)} sampai ${formatDate(checkOut)})`,
                 amountCents: depositCents,
                 dueAt: holdExpiresAt,
-                returnUrl: statusUrl(booking.id),
+                returnUrl: bookingStatusUrl(booking.id),
                 callbackUrl: chipCallbackUrl(),
             });
         } catch (chipError) {
@@ -161,9 +172,10 @@ export async function POST(request: Request) {
             depositAmount: depositCents / 100,
         });
         response.cookies.set(HOLD_COOKIE, booking.id, {
-            httpOnly: true, sameSite: 'lax', secure: new URL(request.url).protocol === 'https:',
+            httpOnly: true, sameSite: 'lax', secure: process.env.VERCEL === '1' || new URL(request.url).protocol === 'https:',
             path: '/api', expires: holdExpiresAt,
         });
+        setBookingSession(response, request, booking.id, session);
         return response;
     } catch (error) {
         console.error('Error creating booking:', error);

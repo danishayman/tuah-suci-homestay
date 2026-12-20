@@ -7,7 +7,7 @@ import { getReceipts, markReceiptEmailed, type Receipt } from './receipts';
 import { renderDocumentPdf } from './receipt-pdf';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { balanceDue } from './pricing';
-import { documentUrl, statusUrl } from './site';
+import { bookingDocumentUrl, bookingStatusUrl } from './site';
 
 const INK = '#183B4E';
 const MUTED = '#4D6270';
@@ -112,9 +112,9 @@ export function documentHtml(doc: DocumentView): string {
 </table>`;
 }
 
-const documentLinks = (booking: Booking, docs: DocumentView[]) =>
+const documentLinks = (id: string, docs: DocumentView[]) =>
     `<p style="font-size:13px">View, print or download: ${docs
-        .map((doc) => `<a href="${e(documentUrl(booking.id, doc.number))}">${doc.type === 'receipt' ? 'Receipt' : 'Invoice'} ${e(doc.number)}</a>`)
+        .map((doc) => `<a href="${e(bookingDocumentUrl(id, doc.number))}">${doc.type === 'receipt' ? 'Receipt' : 'Invoice'} ${e(doc.number)}</a>`)
         .join(' &middot; ')}</p>`;
 
 async function sendWithDocuments(
@@ -122,21 +122,29 @@ async function sendWithDocuments(
     receipt: Receipt,
     message: { subject: string; intro: string; shown: DocumentView[]; attached: DocumentView[] }
 ): Promise<boolean> {
+    const ownerEmail = process.env.OWNER_EMAIL;
+    if (!booking.guest_email && !ownerEmail) return false;
     const attachments = await Promise.all(
         message.attached.map(async (doc) => ({ filename: doc.filename, content: await renderDocumentPdf(doc) }))
     );
-    const sent = await sendEmail({
-        to: booking.guest_email,
-        bcc: process.env.OWNER_EMAIL || undefined,
-        subject: message.subject,
-        html: `<div lang="en" style="font-family:Arial,Helvetica,sans-serif;color:${INK};max-width:640px">
+    const body = message.shown.map(documentHtml).join('<div style="height:20px"></div>');
+    const ownerCopy = ownerEmail && ownerEmail !== booking.guest_email
+        ? sendEmail({ to: ownerEmail, subject: message.subject, html: body, attachments })
+        : Promise.resolve(false);
+    const guestCopy = booking.guest_email
+        ? sendEmail({
+            to: booking.guest_email,
+            subject: message.subject,
+            html: `<div lang="en" style="font-family:Arial,Helvetica,sans-serif;color:${INK};max-width:640px">
 ${message.intro}
-${message.shown.map(documentHtml).join('<div style="height:20px"></div>')}
-${documentLinks(booking, message.attached)}
+${body}
+${documentLinks(booking.id, message.attached)}
 ${CONTACT_HTML}
 </div>`,
-        attachments,
-    });
+            attachments,
+        })
+        : Promise.resolve(false);
+    const [sent] = await Promise.all([guestCopy, ownerCopy]);
     if (sent) await markReceiptEmailed(receipt.receipt_no);
     return sent;
 }
@@ -146,6 +154,7 @@ ${CONTACT_HTML}
  * `booking` must already have its invoice number. Returns false if not sent.
  */
 export async function sendDepositReceiptEmail(booking: Booking, receipt: Receipt): Promise<boolean> {
+    const bookingUrl = bookingStatusUrl(booking.id);
     const receipts = await getReceipts(booking.id);
     const upToDeposit = receipts.filter((r) => r.kind === 'deposit');
     const receiptDoc = receiptView(booking, receipt, upToDeposit);
@@ -159,8 +168,8 @@ ${
     balance > 0
         ? `<p>The <strong>balance of ${formatMoney(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDay(booking.check_in)}</strong>).</p>
 <p>You can pay it now if you like, but there is no need to: you can also pay on check-in day. Either way, use the button below, which opens your booking page. We will also email you the payment link on the morning of check-in.</p>
-${buttonHtml(statusUrl(booking.id), `Pay balance ${formatMoney(balance)} (optional)`)}`
-        : buttonHtml(statusUrl(booking.id), 'View my booking')
+${buttonHtml(bookingUrl, `Pay balance ${formatMoney(balance)} (optional)`)}`
+        : buttonHtml(bookingUrl, 'View my booking')
 }`;
 
     return sendWithDocuments(booking, receipt, {

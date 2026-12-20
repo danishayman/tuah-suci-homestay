@@ -5,10 +5,9 @@ import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './noti
 import { issueReceipt, type Receipt } from './receipts';
 import { balanceDue, isBalanceWindowOpen } from './pricing';
 import { formatDate } from './dateFormat';
-import { chipCallbackUrl, statusUrl } from './site';
+import { bookingStatusUrl, chipCallbackUrl } from './site';
 
 export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
-export { statusUrl, chipCallbackUrl } from './site';
 export const MAX_NIGHTS = 30;
 
 const EXCLUSION_VIOLATION = '23P01';
@@ -283,7 +282,7 @@ export async function startBalancePayment(booking: Booking): Promise<BalancePaym
         amountCents: balanceDue(booking),
         // Payable until the end of check-out day, Malaysia time.
         dueAt: new Date(`${booking.check_out}T23:59:59+08:00`),
-        returnUrl: `${statusUrl(booking.id)}&baki=1`,
+        returnUrl: `${bookingStatusUrl(booking.id)}&baki=1`,
         callbackUrl: chipCallbackUrl(),
     });
 

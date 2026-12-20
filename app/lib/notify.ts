@@ -2,7 +2,7 @@ import type { Booking } from './supabase';
 import { invoiceView, receiptView, type Receipt } from './documents';
 import { balanceDue } from './pricing';
 import { formatDate } from './dateFormat';
-import { statusUrl } from './site';
+import { bookingStatusUrl } from './site';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
 import { renderDocumentPdf } from './receipt-pdf';
@@ -133,11 +133,13 @@ function confirmationWhatsApp(booking: Booking): string {
         ...(balance > 0
             ? [
                   '',
-                  `Baki ${money(balance)} boleh dibayar online pada bila-bila masa sebelum pengambilan kunci guna link di bawah.`,
+                  `Baki ${money(balance)} boleh dibayar online sebelum pengambilan kunci melalui halaman tempahan anda.`,
               ]
             : []),
         '',
-        `${balance > 0 ? 'Semak tempahan dan bayar baki' : 'Semak tempahan'}: ${statusUrl(booking.id)}`,
+        booking.guest_email
+            ? 'Semak pautan tempahan dalam e-mel anda.'
+            : 'Semak tempahan dalam pelayar yang anda gunakan ketika membuat tempahan.',
     ].join('\n');
 }
 
@@ -145,8 +147,7 @@ function balanceWhatsApp(booking: Booking): string {
     return [
         `Salam ${booking.guest_name}! 😊 Selamat datang ke Tuah Suci Homestay.`,
         '',
-        `Boleh bayar baki ${money(balanceDue(booking))} guna link ni sebelum ambil kunci.`,
-        statusUrl(booking.id),
+        `Boleh bayar baki ${money(balanceDue(booking))} melalui halaman tempahan sebelum ambil kunci.`,
         '',
         'Terima kasih,',
         'Hadi',
@@ -171,7 +172,7 @@ function bookingLines(booking: Booking): string[] {
         `<b>Name:</b> ${escapeHtml(booking.guest_name)}`,
         `<b>IC/passport (last 4):</b> ${escapeHtml(icLastFour(booking))}`,
         `<b>Phone:</b> ${escapeHtml(booking.guest_phone)}`,
-        `<b>Email:</b> ${escapeHtml(booking.guest_email)}`,
+        ...(booking.guest_email ? [`<b>Email:</b> ${escapeHtml(booking.guest_email)}`] : []),
         '',
         '<b>Stay</b>',
         `<b>Check-in:</b> ${formatDate(booking.check_in)}`,
@@ -184,7 +185,6 @@ function bookingLines(booking: Booking): string[] {
         `<b>Balance:</b> ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'paid' : 'unpaid'})`,
         '',
         `<b>Booking ID:</b> ${escapeHtml(booking.id)}`,
-        `🔗 <a href="${escapeHtml(statusUrl(booking.id))}">Open booking and payment page</a>`,
     ];
 }
 
@@ -198,12 +198,14 @@ function detailsTable(rows: [string, string][]): string {
     return `<table style="border-collapse:collapse">${cells}</table>`;
 }
 
-const payButton = (booking: Booking, label: string) => buttonHtml(statusUrl(booking.id), label);
+const payButton = (booking: Booking, label: string) =>
+    buttonHtml(bookingStatusUrl(booking.id), label);
 
 /** The owner's line about the receipt: its number, or a warning that it is late. */
 function receiptLine(booking: Booking, receipt: Receipt | null, emailed: boolean): string {
     if (!receipt) return '⚠️ Could not issue the receipt. The system will retry tomorrow morning.';
     const invoice = booking.invoice_no ? `Invoice ${escapeHtml(booking.invoice_no)}, ` : '';
+    if (!booking.guest_email) return `🧾 ${invoice}Receipt ${escapeHtml(receipt.receipt_no)} available on the guest booking page.`;
     return emailed
         ? `🧾 ${invoice}Receipt ${escapeHtml(receipt.receipt_no)} sent to the guest by email.`
         : `🧾 ${invoice}Receipt ${escapeHtml(receipt.receipt_no)} could not be emailed. The system will retry tomorrow morning.`;
@@ -221,6 +223,7 @@ async function tryReceiptEmail(send: () => Promise<boolean>, receiptNo: string):
 
 /** The plain confirmation, for when the receipt could not be issued yet. */
 function plainConfirmationEmail(booking: Booking): Promise<boolean> {
+    if (!booking.guest_email) return Promise.resolve(false);
     const balance = balanceDue(booking);
     const rows: [string, string][] = [
         ['Name', booking.guest_name],
@@ -234,7 +237,6 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
     ];
     return sendEmail({
         to: booking.guest_email,
-        bcc: process.env.OWNER_EMAIL || undefined,
         subject: `Booking confirmed - Tuah Suci Homestay (${formatDate(booking.check_in)})`,
         html: `<div lang="en" style="font-family:Arial,sans-serif;color:#183B4E">
 <h2>Your booking is confirmed</h2>
@@ -253,14 +255,14 @@ ${CONTACT_HTML}
 
 /**
  * Deposit paid: emails the guest the confirmation with the deposit receipt and invoice
- * (owner on bcc), then tells the owner on Telegram. `receipt` is null if it could not be
+ * when email is provided, then tells the owner on Telegram. `receipt` is null if it could not be
  * issued; the guest then gets a plain confirmation and the morning job issues it later.
  */
 export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean, receipt: Receipt | null): Promise<void> {
     const emailed = receipt
         ? await tryReceiptEmail(() => sendDepositReceiptEmail(booking, receipt), receipt.receipt_no)
         : false;
-    if (!receipt || !emailed) {
+    if (booking.guest_email && (!receipt || !emailed)) {
         // Without the receipt email the guest still needs to know the booking is confirmed.
         // (With a receipt, the morning job re-sends the full email as well.)
         await plainConfirmationEmail(booking);
@@ -307,6 +309,7 @@ export async function notifyBalancePaid(booking: Booking, calendarUpdated: boole
 
 /** Check-in morning: emails the guest the link to pay the balance. Returns false if not sent. */
 export async function sendBalanceReminder(booking: Booking): Promise<boolean> {
+    if (!booking.guest_email) return false;
     const balance = balanceDue(booking);
     return sendEmail({
         to: booking.guest_email,
@@ -338,8 +341,7 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
             ...(!paid
                 ? [
                       `<b>Phone:</b> ${escapeHtml(booking.guest_phone)}`,
-                      `🔗 <a href="${escapeHtml(statusUrl(booking.id))}">Open payment page</a>`,
-                      whatsAppLine(booking, 'Send payment link via WhatsApp', balanceWhatsApp(booking)),
+                      whatsAppLine(booking, 'Send payment reminder via WhatsApp', balanceWhatsApp(booking)),
                   ]
                 : []),
         ].join('\n');

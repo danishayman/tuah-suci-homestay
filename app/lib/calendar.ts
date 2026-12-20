@@ -32,21 +32,31 @@ export async function listBlockedEvents(timeMin: string, timeMax?: string): Prom
     const calendarId = process.env.GOOGLE_CALENDAR_ID;
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID is not set');
 
-    const response = await calendarClient().events.list({
-        calendarId,
-        timeMin,
-        timeMax: timeMax || undefined,
-        singleEvents: true,
-        orderBy: 'startTime',
-        maxResults: 250,
-    });
-
-    return (response.data.items || [])
-        .filter((event) => isBookingEvent(event.summary))
-        .map((event) => ({
-            start: { dateTime: event.start?.dateTime ?? undefined, date: event.start?.date ?? undefined },
-            end: { dateTime: event.end?.dateTime ?? undefined, date: event.end?.date ?? undefined },
-        }));
+    const calendar = calendarClient();
+    const blocked: BlockedEvent[] = [];
+    let pageToken: string | undefined;
+    for (let page = 0; page < 10; page++) {
+        const { data } = await calendar.events.list({
+            calendarId,
+            timeMin,
+            timeMax,
+            pageToken,
+            singleEvents: true,
+            orderBy: 'startTime',
+            maxResults: 250,
+            fields: 'nextPageToken,items(summary,start(date,dateTime),end(date,dateTime))',
+        }, { timeout: 5000 });
+        for (const event of data.items ?? []) {
+            if (!isBookingEvent(event.summary)) continue;
+            blocked.push({
+                start: { dateTime: event.start?.dateTime ?? undefined, date: event.start?.date ?? undefined },
+                end: { dateTime: event.end?.dateTime ?? undefined, date: event.end?.date ?? undefined },
+            });
+        }
+        pageToken = data.nextPageToken ?? undefined;
+        if (!pageToken) return blocked;
+    }
+    throw new Error('Calendar conflict check exceeded its page limit');
 }
 
 function toLocalDate(point: { dateTime?: string; date?: string }): string | null {
@@ -57,18 +67,20 @@ function toLocalDate(point: { dateTime?: string; date?: string }): string | null
 }
 
 /** True when a manually-entered calendar event blocks any night of [checkIn, checkOut). */
-export async function isBlockedInCalendar(checkIn: string, checkOut: string): Promise<boolean> {
+export async function findCalendarBlocks(checkIn: string, checkOut: string) {
     const events = await listBlockedEvents(
         new Date(`${checkIn}T00:00:00+08:00`).toISOString(),
         new Date(`${checkOut}T00:00:00+08:00`).toISOString()
     );
-    return events.some((event) => {
+    return events.flatMap((event) => {
         const start = toLocalDate(event.start);
         const end = toLocalDate(event.end);
-        if (!start || !end) return false;
-        // Event blocks nights [start, end); the stay needs nights [checkIn, checkOut).
-        return start < checkOut && end > checkIn;
+        return start && end && start < checkOut && end > checkIn ? [{ checkIn: start, checkOut: end }] : [];
     });
+}
+
+export async function isBlockedInCalendar(checkIn: string, checkOut: string): Promise<boolean> {
+    return (await findCalendarBlocks(checkIn, checkOut)).length > 0;
 }
 
 const FULL_PAID = ' - PAID IN FULL';
@@ -98,7 +110,7 @@ export async function createBookingEvent(booking: Booking): Promise<string> {
                 description: [
                     `Name: ${booking.guest_name}`,
                     `Phone: ${booking.guest_phone}`,
-                    `Email: ${booking.guest_email}`,
+                    ...(booking.guest_email ? [`Email: ${booking.guest_email}`] : []),
                     `Guests: ${booking.guest_count}`,
                     `Nights: ${booking.total_nights}`,
                     `Total: RM${(booking.total_amount / 100).toFixed(2)}`,

@@ -23,9 +23,10 @@ export type BalanceStatus = 'unpaid' | 'paid';
 // Booking type matching the Supabase schema
 export type Booking = {
     id: string;
+    access_version: number;
     guest_name: string;
     guest_phone: string;
-    guest_email: string;
+    guest_email: string | null;
     guest_ic: string;
     guest_count: number;
     check_in: string;

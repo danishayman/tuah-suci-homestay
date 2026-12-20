@@ -5,22 +5,23 @@ import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/bookings';
 import { isBalanceWindowOpen } from '@/app/lib/pricing';
 import { getReceipts } from '@/app/lib/receipts';
+import { authorizedBookingAccess } from '@/app/lib/booking-access';
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// Returns the real payment state of one booking. The unguessable booking id acts as
-// the access token, and only non-sensitive fields are returned.
+// Returns the payment state only after checking the guest link or checkout cookie.
 export async function GET(request: Request) {
     try {
         const params = new URL(request.url).searchParams;
         const current = params.has('current');
-        const id = current ? (await cookies()).get(HOLD_COOKIE)?.value : params.get('id');
-        if (current && !id) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
-        if (!id || !UUID_PATTERN.test(id)) {
-            return NextResponse.json({ error: 'Invalid booking id' }, { status: 400 });
+        const reference = current ? (await cookies()).get(HOLD_COOKIE)?.value : params.get('id');
+        const access = await authorizedBookingAccess(reference);
+        if (current && !access) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
+        if (!access) {
+            return NextResponse.json({ error: 'Booking access required' }, { status: 401 });
         }
 
-        const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
+        const { id, access_version: version } = access;
+        const { data, error } = await getSupabase().from('bookings').select('*')
+            .eq('id', id).eq('access_version', version).maybeSingle();
         if (error) throw error;
         if (!data) {
             return NextResponse.json({ error: 'Booking not found' }, { status: 404 });
@@ -81,17 +82,23 @@ export async function POST(request: Request) {
         return NextResponse.json(null, { status: 415 });
     }
     try {
-        const { id, action } = await request.json();
-        if (action !== 'cancel' || typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+        const body = await request.json().catch(() => null);
+        if (body?.action !== 'cancel') {
             return NextResponse.json(null, { status: 400 });
         }
-        const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
+        const access = await authorizedBookingAccess(body.id);
+        if (!access) return NextResponse.json(null, { status: 401 });
+        const { id, access_version: version } = access;
+        const { data, error } = await getSupabase().from('bookings').select('*')
+            .eq('id', id).eq('access_version', version).maybeSingle();
         if (error) throw error;
         if (!data) return NextResponse.json(null, { status: 404 });
         const result = await settleBooking(data as Booking, true);
         if (result.payment_status !== 'expired') return NextResponse.json(null, { status: 409 });
         const response = NextResponse.json({ cancelled: true });
-        if ((await cookies()).get(HOLD_COOKIE)?.value === id) response.cookies.delete({ name: HOLD_COOKIE, path: '/api' });
+        if ((await cookies()).get(HOLD_COOKIE)?.value === id) {
+            response.cookies.set(HOLD_COOKIE, '', { path: '/api', maxAge: 0 });
+        }
         return response;
     } catch {
         return NextResponse.json(null, { status: 503 });

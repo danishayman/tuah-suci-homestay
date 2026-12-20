@@ -57,10 +57,9 @@ function validateGuest(values: Record<GuestField, string>): Partial<Record<Guest
     if (!values.phone.trim()) errors.phone = 'Isi bahagian ni dulu ya.';
     else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Semak nombor telefon. Contohnya 012-3456789.';
 
-    if (!values.email.trim()) errors.email = 'Isi bahagian ni dulu ya.';
-    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Semak alamat e-mel. Contohnya nama@email.com.';
+    if (values.email.trim() && !EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Semak alamat e-mel. Contohnya nama@email.com.';
 
-    if (!values.ic.trim()) errors.ic = 'Isi bahagian ni dulu ya.';
+    if (!/^\d{1,20}$/.test(values.ic)) errors.ic = 'Masukkan nombor IC menggunakan angka sahaja.';
 
     if (!values.count) errors.count = 'Isi bahagian ni dulu ya.';
     else if (!/^\d+$/.test(values.count) || Number(values.count) < 1 || Number(values.count) > MAX_GUESTS) errors.count = `Masukkan bilangan tetamu dari 1 hingga ${MAX_GUESTS}.`;
@@ -736,11 +735,11 @@ export default function BookingPage() {
                                         {showError('phone') && <p id={`${FIELD_IDS.phone}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.phone}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">E-mel <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
+                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">E-mel <span className="ml-1 text-xs font-medium text-ink-muted">Pilihan</span></label>
                                         <input
                                             id={FIELD_IDS.email} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254}
                                             value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} onBlur={() => markTouched('email')}
-                                            required aria-invalid={Boolean(showError('email'))} aria-describedby={showError('email') ? `${FIELD_IDS.email}-error` : undefined}
+                                            aria-invalid={Boolean(showError('email'))} aria-describedby={showError('email') ? `${FIELD_IDS.email}-error` : undefined}
                                             placeholder="contoh@email.com"
                                             className={inputClass(Boolean(showError('email')))}
                                         />
@@ -752,10 +751,10 @@ export default function BookingPage() {
                                     <div>
                                         <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                         <input
-                                            id={FIELD_IDS.ic} name="ic" type="text" autoComplete="off" maxLength={20}
-                                            value={guestIc} onChange={(e) => setGuestIc(e.target.value)} onBlur={() => markTouched('ic')}
+                                            id={FIELD_IDS.ic} name="ic" type="text" inputMode="numeric" pattern="[0-9]+" autoComplete="off"
+                                            value={guestIc} onChange={(e) => setGuestIc(e.target.value.replace(/\D/g, '').slice(0, 20))} onBlur={() => markTouched('ic')}
                                             required aria-invalid={Boolean(showError('ic'))} aria-describedby={showError('ic') ? `${FIELD_IDS.ic}-error` : undefined}
-                                            placeholder="000000-00-0000"
+                                            placeholder="000000000000"
                                             className={inputClass(Boolean(showError('ic')))}
                                         />
                                         {showError('ic') && <p id={`${FIELD_IDS.ic}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.ic}</p>}
@@ -825,7 +824,7 @@ export default function BookingPage() {
                                     {[
                                         ['Nama', guestName.trim()],
                                         ['No. Telefon', guestPhone.trim()],
-                                        ['E-mel', guestEmail.trim()],
+                                        ...(guestEmail.trim() ? [['E-mel', guestEmail.trim()]] : []),
                                         ['No. IC', guestIc.trim()],
                                         ['Tetamu', `${Number(guestCount)} orang`],
                                     ].map(([label, value]) => (

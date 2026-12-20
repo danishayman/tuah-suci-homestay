@@ -20,6 +20,11 @@ export async function GET(request: Request) {
     }
 
     after(reconcileHolds);
+    after(async () => {
+        const { error } = await getSupabase().from('booking_request_limits')
+            .delete().lt('window_start', new Date(Date.now() - 86_400_000).toISOString());
+        if (error) console.error('Could not clean up booking request counters');
+    });
 
     // Separate from the reminders, so a failure in one does not stop the other.
     let receipts: CatchUpResult | { error: string };
@@ -51,7 +56,7 @@ export async function GET(request: Request) {
                 console.error(`Booking ${booking.id}: could not check balance with CHIP`, settleError);
             }
 
-            if (booking.balance_status === 'unpaid' && !booking.balance_reminder_sent_at) {
+            if (booking.guest_email && booking.balance_status === 'unpaid' && !booking.balance_reminder_sent_at) {
                 // Claim the reminder first so a repeated run cannot email twice.
                 const { data: claimed } = await db
                     .from('bookings')

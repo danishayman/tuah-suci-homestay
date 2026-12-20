@@ -1,5 +1,7 @@
 // CHIP Collect API client (https://docs.chip-in.asia/chip-collect).
 // Test and live mode use the same URL; the mode is decided by which secret key is used.
+import { BUSINESS } from './business';
+
 const CHIP_API_URL = 'https://gate.chip-in.asia/api/v1';
 
 export type ChipPurchase = {
@@ -42,7 +44,7 @@ async function chipFetch(path: string, init?: RequestInit): Promise<ChipPurchase
 
 export async function createPurchase(params: {
     reference: string;
-    email: string;
+    email: string | null;
     fullName: string;
     productName: string;
     amountCents: number;
@@ -59,7 +61,8 @@ export async function createPurchase(params: {
             platform: 'web',
             // Guests get our own invoice and receipts (app/lib/receipt-email.ts), not CHIP's.
             send_receipt: false,
-            client: { email: params.email, full_name: params.fullName },
+            // Use the merchant's inbox for CHIP's client email field when the guest has none.
+            client: { email: params.email || BUSINESS.supportEmail, full_name: params.fullName },
             purchase: {
                 currency: 'MYR',
                 // Enforce the top-level `due` timestamp at the gateway.

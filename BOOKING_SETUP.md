@@ -8,15 +8,34 @@ Guests pay in two parts, both online through CHIP:
 - **Balance (total minus deposit), any time after the deposit until check-out day.** Paying early is optional; most guests pay on check-in day. Keys are handed over once it is paid.
 
 1. The guest picks dates on `/booking`. `POST /api/create-booking` checks Supabase and Google Calendar, saves a `pending` booking that holds the dates for 15 minutes, and creates a CHIP purchase for the **deposit** that stops accepting payment when the hold ends.
-2. The guest pays on CHIP's page. CHIP calls `POST /api/chip-callback`, and the guest is sent back to `/booking/status?id=...`.
+2. The guest pays on CHIP's page. CHIP calls `POST /api/chip-callback` and redirects the guest to `/booking/status?id=...`. The browser that started checkout has an HTTP-only cookie that authorizes access to that booking.
 3. Both of those ask CHIP's API directly whether the purchase is paid (`settleBooking` in `app/lib/bookings.ts`). The first one to see `paid` marks the booking paid (`payment_status = 'paid'` means the deposit is paid and the dates are secured), then:
    - adds an all-day `BOOKED - <name>` event to Google Calendar,
    - sends you a Telegram message,
    - issues the booking's invoice (`INV-2026-0001`) and a receipt for the deposit (`RCP-2026-0001`),
-   - emails the guest a confirmation with both documents shown in the email and attached as PDFs, the balance due, and a link to their booking page (you on bcc).
+   - emails a booking link and PDFs to guests who provide an email address. Guests can also view and download the documents in the browser they used for checkout.
 4. Availability ignores lapsed holds. An overlapping checkout, status check or the daily reminder job settles them with CHIP. While a bank is processing payment, the database keeps the nights reserved pending verification.
-5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): the guest is emailed a link to pay the balance, and you get a Telegram list of today's check-ins showing who has paid.
-6. On the guest's booking page, a **Bayar Baki** button works from the moment the deposit is paid until check-out day. Before check-in day it is shown as optional under the confirmation; the confirmation email links to it too. To send a guest the link yourself, use **Link tetamu** from the Telegram booking message. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- FULL PAID`, you get a Telegram message that the guest can collect the keys, and the guest is emailed the final receipt (shown and attached as a PDF, you on bcc). The guest's page then shows **Bayaran Penuh Diterima**.
+5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): guests who supplied an email address get a link to pay the balance. Telegram still lists all check-ins and their payment status.
+6. The **Bayar Baki** button is available after the deposit settles and through check-out day. After CHIP confirms the balance, the booking displays **Bayaran Penuh Diterima**, the calendar displays **FULL PAID**, and the final receipt is available online and by email when supplied. The owner can send a WhatsApp reminder from Telegram.
+
+## Booking security update
+
+Apply or rerun [migration-booking-security.sql](supabase/migration-booking-security.sql) on existing databases before deploying. The new schema already includes it. Configure `BOOKING_ACCESS_SECRET` before deploying and keep it stable across instances. If you use custom request logging, redact `Cookie` and `Set-Cookie`.
+
+The UUID in booking and receipt URLs is a public reference. The browser that started checkout can open the booking and download documents using its HTTP-only cookie. The cookie lasts through 30 days after checkout, with a 365-day maximum per issuance. Guests who switch browsers or clear cookies can contact the owner through WhatsApp. Guests who provided email can open their PDF attachments on any device.
+
+To revoke all guest access to one booking from the Supabase SQL Editor, use its booking UUID:
+
+```sql
+UPDATE public.bookings
+SET access_version = access_version + 1
+WHERE id = '00000000-0000-0000-0000-000000000000'
+RETURNING id;
+```
+
+This revokes every existing guest session for that booking. Use the booking reference to help the guest if they need a receipt after revocation.
+
+The booking form keeps the full digits-only IC number. Guest email is optional. For bookings without email, the app uses the merchant support address in CHIP's email field and still disables CHIP receipt emails.
 
 ## Temporary holds
 
@@ -24,7 +43,7 @@ For an existing database, run **supabase/migration-holds.sql** in Supabase SQL E
 
 - app/lib/hold.ts sets the deposit deadline. Check-out day can be another guest's arrival day.
 - The same browser can resume its latest hold from the homepage or booking page using a short-lived HTTP-only cookie. The status link also works. Closing CHIP leaves the hold active. Explicit cancellation checks CHIP before freeing the dates.
-- One active checkout per email or phone. Each contact may start three checkouts per rolling hour. On Vercel, a hashed proxy-provided address limits each network address to ten per hour. Cancelled checkouts still count. These limits apply to created holds.
+- The database allows one active checkout per email or phone and three created holds per contact per rolling hour. A separate request counter runs before calendar and payment work, counts failed checkout attempts after their holds are deleted, and enforces both a global cap and a per-network cap when Vercel supplies the client address. The daily job removes old counters.
 - A transparent Google Calendar HOLD shows the deadline in Malaysia time. Check the website before accepting a manual booking. Expired labels can remain until reconciliation. Mark manual reservations BOOKED or TEMPAHAN. If a conflict is detected when payment arrives, review the refund alert in Telegram and refund through CHIP.
 - The morning job checks up to 25 lapsed pending bookings. If CHIP or Calendar cannot verify a payment, retry via the booking status page. Run supabase/test-holds.sql only in an empty test database.
 
@@ -33,8 +52,8 @@ For an existing database, run **supabase/migration-holds.sql** in Supabase SQL E
 Every stay gets one invoice, numbered when the deposit is paid, and every payment gets a receipt: `INV-2026-0001`, `RCP-2026-0001`, and so on. Numbers run in order with no gaps and restart at 0001 each year (Malaysia time). They are issued by the `issue_receipt` database function, which never gives the same payment two numbers.
 
 - **Business details** printed on them (registered name, SSM number, address, phone) are in `app/lib/business.ts`. Change them there if the SSM registration or phone number changes. Renew the SSM registration each year before it expires.
-- **Printable page:** `/booking/receipt?id=<booking id>&no=<number>`, with Print and Download PDF buttons. The guest's booking page lists all their documents. As with the booking page, the booking id in the link is what gives access.
-- **PDF:** `/api/receipt-pdf?id=<booking id>&no=<number>` (made with `@react-pdf/renderer`).
+- **Printable page** with Print and Download PDF buttons uses `/booking/receipt?id=<booking reference>&no=<number>` in the checkout browser.
+- **PDF** uses `/api/receipt-pdf?id=<booking reference>&no=<number>` and requires the browser's authorized booking cookie.
 - **If a receipt or its email fails** when a payment is confirmed, the guest still gets a plain confirmation, your Telegram message says so, and the morning job (`/api/cron/checkin-reminders`) issues and emails it the next day. It retries for 7 days.
 - CHIP's own payment receipt is turned off (`send_receipt: false`), so guests get only these.
 - The documents are receipts for the guest, not LHDN e-Invoices.
@@ -50,6 +69,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `NEXT_PUBLIC_BASE_URL` | Use `https://tuahsucihomestay.com` in production and `http://localhost:3000` locally. This controls payment callbacks, redirects and document links. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API (already set) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API keys > `service_role` / secret key. **Server only, never prefix with `NEXT_PUBLIC_`.** |
+| `BOOKING_ACCESS_SECRET` | Generate 32 random bytes as hex with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set it server-side. Changing it invalidates existing guest browser sessions. |
 | `CHIP_SECRET_KEY` | CHIP merchant portal > Developers > API keys. Use the test key first. |
 | `CHIP_BRAND_ID` | CHIP merchant portal > Developers > Brands |
 | `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CALENDAR_ID` | Already set (see `GOOGLE_CALENDAR_SETUP.md`) |
@@ -58,7 +78,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `RESEND_API_KEY` | resend.com > API Keys |
 | `EMAIL_FROM` | `Tuah Suci Homestay <booking@tuahsucihomestay.com>` after verifying the domain in Resend. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional override for the public contact and Reply-To address for guest email. Defaults to `support@tuahsucihomestay.com`. |
-| `OWNER_EMAIL` | `admin@tuahsucihomestay.com` after testing delivery. Optional private BCC on guest confirmations and receipts. Keep this server-side. |
+| `OWNER_EMAIL` | Optional separate copy of the payment documents, without the guest access link. Keep this server-side. |
 | `CRON_SECRET` | Any long random string (e.g. from a password generator). Vercel sends it to the check-in reminder job; without it the job refuses to run. Set it in Vercel only. |
 
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` is not used and can be removed.

@@ -2,17 +2,17 @@ import { NextResponse } from 'next/server';
 import { findDocument } from '@/app/lib/documents';
 import { loadBookingDocuments } from '@/app/lib/receipts';
 import { renderDocumentPdf } from '@/app/lib/receipt-pdf';
+import { authorizedBookingAccess } from '@/app/lib/booking-access';
 
 export const runtime = 'nodejs';
 
-// GET /api/receipt-pdf?id=<booking id>&no=<INV-... or RCP-...>
-// Downloads one invoice or receipt as a PDF. The unguessable booking id is the access token.
+// Downloads one invoice or receipt from the private guest link.
 export async function GET(request: Request) {
     try {
         const params = new URL(request.url).searchParams;
-        const id = params.get('id') ?? '';
+        const access = await authorizedBookingAccess(params.get('id'));
         const number = params.get('no') ?? '';
-        const loaded = id && number ? await loadBookingDocuments(id) : null;
+        const loaded = access && number ? await loadBookingDocuments(access.id, access.access_version) : null;
         const doc = loaded ? findDocument(loaded.booking, loaded.receipts, number) : null;
         if (!doc) {
             return NextResponse.json({ error: 'Dokumen tak jumpa.' }, { status: 404 });

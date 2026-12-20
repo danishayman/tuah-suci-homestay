@@ -107,7 +107,7 @@ function stayFields(booking: Booking): Field[] {
     ];
 }
 
-const party = (booking: Booking) => ({ name: booking.guest_name, email: booking.guest_email, phone: booking.guest_phone });
+const party = (booking: Booking) => ({ name: booking.guest_name, email: booking.guest_email ?? '', phone: booking.guest_phone });
 
 const paymentRows = (receipts: Receipt[]) =>
     receipts.map((receipt) => ({

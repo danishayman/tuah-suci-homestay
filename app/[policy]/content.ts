@@ -45,7 +45,7 @@ export const policies: Record<typeof policyLinks[number]['href'], Policy> = {
     '/privacy-policy': {
         ms: [
             ['Maklumat yang kami terima',
-                'Tuah Suci Enterprise menguruskan tempahan Tuah Suci Homestay. Kami meminta nama, nombor telefon, alamat e-mel, nombor kad pengenalan (IC), tarikh penginapan dan bilangan tetamu. Maklumat ini diperlukan untuk melengkapkan tempahan dalam talian. Kami juga menerima status dan rujukan bayaran daripada CHIP.'],
+                'Tuah Suci Enterprise menguruskan tempahan Tuah Suci Homestay. Kami meminta nama, nombor telefon, nombor kad pengenalan (IC), tarikh penginapan dan bilangan tetamu untuk melengkapkan tempahan dalam talian. Alamat e-mel adalah pilihan. Kami juga menerima status dan rujukan bayaran daripada CHIP.'],
             ['Cara kami menggunakan maklumat anda',
                 'Kami menyemak kekosongan, mengurus tempahan, mengesahkan identiti semasa daftar masuk, memproses bayaran dan bayaran balik, serta menghantar peringatan, invois dan resit. Kami juga menggunakan rekod ini untuk menjawab pertanyaan dan mengurus akaun.'],
             ['Siapa yang menerima maklumat',
@@ -57,7 +57,7 @@ export const policies: Record<typeof policyLinks[number]['href'], Policy> = {
         ],
         en: [
             ['Information we receive',
-                'Tuah Suci Enterprise manages bookings for Tuah Suci Homestay. We ask for your name, phone number, email address, identity card (IC) number, stay dates and guest count. We need these details to complete an online booking. We also receive payment status and transaction references from CHIP.'],
+                'Tuah Suci Enterprise manages bookings for Tuah Suci Homestay. We ask for your name, phone number, identity card (IC) number, stay dates and guest count to complete an online booking. Email is optional. We also receive payment status and transaction references from CHIP.'],
             ['How we use your information',
                 'We check availability, manage reservations, verify identity at check-in, process payments and refunds, and send reminders, invoices and receipts. We also use these records to answer enquiries and keep accounts.'],
             ['Who receives information',

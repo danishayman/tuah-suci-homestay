@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { shortDate } from '@/app/lib/stayDates';
+import { bookingStatusPath } from '@/app/lib/site';
 
 export type ActiveHold = {
     id: string;
@@ -93,7 +94,7 @@ export default function HoldNotice({ initial }: { initial?: ActiveHold }) {
             {failed && <p role="alert" className="mt-2 text-danger">Kami belum dapat sahkan pembatalan. Semak status bayaran dulu.</p>}
             <div className="mt-3 flex flex-wrap items-center gap-3">
                 {!busy && !failed && <a className="rounded-lg bg-gold px-4 py-2 font-bold" href={active.url}>Sambung Bayar</a>}
-                <a className="underline" href={'/booking/status?id=' + active.id}>Semak status</a>
+                <a className="underline" href={bookingStatusPath(active.id)}>Semak status</a>
                 <button type="button" className="underline" disabled={busy} onClick={() => cancel(active.id)}>
                     {busy ? 'Sedang membatalkan…' : 'Batalkan tempahan sementara'}
                 </button>

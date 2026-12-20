@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { findActiveBookings } from '@/app/lib/bookings';
-import { isBlockedInCalendar } from '@/app/lib/calendar';
-import { parseIsoDate } from '@/app/lib/dateFormat';
+import { findCalendarBlocks } from '@/app/lib/calendar';
+import { isAvailabilityWindow } from '@/app/lib/dateFormat';
+import { allowRequest, requestSource } from '@/app/lib/request-limits';
 
 export async function GET(request: Request) {
     try {
@@ -9,31 +10,35 @@ export async function GET(request: Request) {
         const checkIn = searchParams.get('checkIn');
         const checkOut = searchParams.get('checkOut');
 
-        if (!checkIn || !checkOut || parseIsoDate(checkIn) === null || parseIsoDate(checkOut) === null || checkIn >= checkOut) {
+        if (!checkIn || !checkOut || !isAvailabilityWindow(checkIn, checkOut)) {
             return NextResponse.json(
-                { error: 'Use valid yyyy-MM-dd dates with checkOut after checkIn' },
+                { error: 'Use a valid date range of up to 93 days' },
                 { status: 400 }
             );
+        }
+        if (!(await allowRequest('availability', requestSource(request)))) {
+            return NextResponse.json({ error: 'Too many availability requests' }, { status: 429 });
         }
 
         // Paid bookings and pending ones whose payment hold is still running.
         // Half-open ranges [check_in, check_out): the checkout day is free.
         // Dates blocked by hand in Google Calendar count too, exactly as create-booking
         // checks them, so a guest learns the dates are taken before filling in the form.
-        const [conflictingBookings, blockedInCalendar] = await Promise.all([
+        const [conflictingBookings, calendarBlocks] = await Promise.all([
             findActiveBookings(checkIn, checkOut),
-            isBlockedInCalendar(checkIn, checkOut),
+            findCalendarBlocks(checkIn, checkOut),
         ]);
 
         return NextResponse.json({
-            available: conflictingBookings.length === 0 && !blockedInCalendar,
+            available: conflictingBookings.length === 0 && calendarBlocks.length === 0,
             conflictingBookings,
+            calendarBlocks,
         });
     } catch (error) {
         console.error('Error checking availability:', error);
         return NextResponse.json(
             { error: 'Failed to check availability' },
-            { status: 500 }
+            { status: 503 }
         );
     }
 }

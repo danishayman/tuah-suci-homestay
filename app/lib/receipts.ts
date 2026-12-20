@@ -58,15 +58,12 @@ export async function markReceiptEmailed(receiptNo: string): Promise<void> {
     if (error) console.error(`Receipt ${receiptNo}: could not record that it was emailed`, error);
 }
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
- * A booking and its receipts, for showing its documents. The unguessable booking id is the
- * access token, as on the status page. Null if the id is malformed or unknown.
+ * Loads the booking and receipts after the caller verifies the guest credential.
  */
-export async function loadBookingDocuments(id: string): Promise<{ booking: Booking; receipts: Receipt[] } | null> {
-    if (!UUID_PATTERN.test(id)) return null;
-    const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
+export async function loadBookingDocuments(id: string, accessVersion: number): Promise<{ booking: Booking; receipts: Receipt[] } | null> {
+    const { data, error } = await getSupabase().from('bookings').select('*')
+        .eq('id', id).eq('access_version', accessVersion).maybeSingle();
     if (error) throw error;
     if (!data) return null;
     return { booking: data as Booking, receipts: await getReceipts(id) };

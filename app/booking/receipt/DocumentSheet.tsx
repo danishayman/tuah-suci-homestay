@@ -54,7 +54,7 @@ export default function DocumentSheet({ doc }: { doc: DocumentView }) {
                 <div>
                     <SectionLabel label={doc.partyLabel} />
                     <p className="font-bold text-lg">{doc.party.name}</p>
-                    <p className="text-sm text-ink-muted break-all">{doc.party.email}</p>
+                    {doc.party.email && <p className="text-sm text-ink-muted break-all">{doc.party.email}</p>}
                     <p className="text-sm text-ink-muted">{doc.party.phone}</p>
                 </div>
                 <FieldRows fields={doc.meta} />

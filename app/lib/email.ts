@@ -37,10 +37,10 @@ export async function sendEmail({ attachments, ...message }: EmailMessage): Prom
                     : {}),
             }),
         });
-        if (!response.ok) console.error('Resend error:', response.status, await response.text());
+        if (!response.ok) console.error('Resend rejected the email:', response.status);
         return response.ok;
-    } catch (error) {
-        console.error('Resend error:', error);
+    } catch {
+        console.error('Could not reach Resend');
         return false;
     }
 }
@@ -48,6 +48,7 @@ export async function sendEmail({ attachments, ...message }: EmailMessage): Prom
 /** A button-style link for emails. `href` must be a URL we built, `label` plain text. */
 export const buttonHtml = (href: string, label: string) =>
     `<p style="margin:24px 0"><a href="${escapeHtml(href)}" style="background:#183B4E;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${escapeHtml(label)}</a></p>`;
+
 
 export const CONTACT_HTML =
     `<p>Any questions? Reply to this email or WhatsApp us at <a href="${whatsAppUrl}">${escapeHtml(BUSINESS.phone)}</a>.</p>`;
