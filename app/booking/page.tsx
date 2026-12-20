@@ -15,7 +15,7 @@ const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
 // so guests hear about a limit while choosing dates rather than after they press Pay.
 const MAX_NIGHTS = 30;
 
-const TAKEN_MESSAGE = 'Tarikh ini sudah ditempah. Sila pilih tarikh lain.';
+const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type GuestField = 'name' | 'phone' | 'email' | 'ic' | 'count';
@@ -52,18 +52,18 @@ function validateGuest(values: Record<GuestField, string>): Partial<Record<Guest
     const errors: Partial<Record<GuestField, string>> = {};
     const phoneDigits = values.phone.replace(/\D/g, '');
 
-    if (!values.name.trim()) errors.name = 'This field is required.';
+    if (!values.name.trim()) errors.name = 'Isi bahagian ni dulu ya.';
 
-    if (!values.phone.trim()) errors.phone = 'This field is required.';
-    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Enter a valid phone number, e.g. 012-3456789.';
+    if (!values.phone.trim()) errors.phone = 'Isi bahagian ni dulu ya.';
+    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Semak nombor telefon. Contohnya 012-3456789.';
 
-    if (!values.email.trim()) errors.email = 'This field is required.';
-    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Enter a valid email address, e.g. nama@email.com.';
+    if (!values.email.trim()) errors.email = 'Isi bahagian ni dulu ya.';
+    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Semak alamat e-mel. Contohnya nama@email.com.';
 
-    if (!values.ic.trim()) errors.ic = 'This field is required.';
+    if (!values.ic.trim()) errors.ic = 'Isi bahagian ni dulu ya.';
 
-    if (!values.count) errors.count = 'This field is required.';
-    else if (!/^\d+$/.test(values.count) || Number(values.count) < 1 || Number(values.count) > MAX_GUESTS) errors.count = `Enter a whole number from 1 to ${MAX_GUESTS}.`;
+    if (!values.count) errors.count = 'Isi bahagian ni dulu ya.';
+    else if (!/^\d+$/.test(values.count) || Number(values.count) < 1 || Number(values.count) > MAX_GUESTS) errors.count = `Masukkan bilangan tetamu dari 1 hingga ${MAX_GUESTS}.`;
 
     return errors;
 }
@@ -230,7 +230,7 @@ export default function BookingPage() {
             }
 
             if (differenceInCalendarDays(selectedCheckOut, selectedCheckIn) > MAX_NIGHTS) {
-                setError(`Tempoh maksimum ialah ${MAX_NIGHTS} malam. Pilih tarikh check-out yang lebih awal.`);
+                setError(`Boleh tempah sampai ${MAX_NIGHTS} malam. Pilih tarikh check-out yang lebih awal.`);
                 return;
             }
 
@@ -246,7 +246,7 @@ export default function BookingPage() {
             } catch {
                 if (cancelled) return;
                 setAvailabilityFailed(true);
-                setError('Tarikh tidak dapat disemak. Semak sambungan internet dan cuba lagi.');
+                setError('Kami tak dapat semak tarikh ni. Semak sambungan internet dan cuba lagi.');
             } finally {
                 if (!cancelled) setCheckingAvailability(false);
             }
@@ -361,7 +361,7 @@ export default function BookingPage() {
             const serverFailed = response.status >= 500 || response.ok;
             setError(!serverFailed && data.error
                 ? data.error
-                : 'Bayaran tidak dapat dimulakan. Sila cuba lagi atau WhatsApp kami di +60 17-524 0056.');
+                : 'Tak dapat mulakan bayaran. Cuba lagi atau WhatsApp kami di +60 17-524 0056.');
             setIsSubmitting(false);
             return;
         }
@@ -377,7 +377,7 @@ export default function BookingPage() {
         : !selectedCheckOut
             ? 'Pilih tarikh check-out pula.'
             : checkingAvailability
-                ? 'Menyemak tarikh…'
+                ? 'Tengah semak tarikh…'
                 : null;
 
     function closePicker() {
@@ -468,7 +468,7 @@ export default function BookingPage() {
                                 const canDepart = pickingCheckout && validCheckout(day);
                                 const canArrive = editing !== 'out' && !isDateBooked(day);
                                 const isClickable = !calendarError && !booked && !isPast && (canDepart || canArrive);
-                                const stateLabel = canDepart && isDateBooked(day) ? 'check-out sahaja' : booked ? 'sudah ditempah'
+                                const stateLabel = canDepart && isDateBooked(day) ? 'check-out sahaja' : booked ? 'dah ditempah'
                                     : isPast ? 'tarikh lepas'
                                     : isCheckIn ? 'tarikh check-in'
                                     : isCheckOut ? 'tarikh check-out'
@@ -511,7 +511,7 @@ export default function BookingPage() {
             <div className="border-t border-line p-3 bg-cream">
                 <div className="flex flex-wrap justify-center gap-4 text-xs font-montserrat text-ink">
                     <div className="flex items-center"><div className="w-3 h-3 bg-white border-[1.5px] border-field rounded-[3px] mr-1.5" aria-hidden="true"></div>Kosong</div>
-                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" aria-hidden="true"></span>Booked</div>
+                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" aria-hidden="true"></span>Ditempah</div>
                     <div className="flex items-center"><div className="w-3 h-3 bg-brand rounded mr-1.5" aria-hidden="true"></div>Dipilih</div>
                 </div>
             </div>
@@ -640,7 +640,7 @@ export default function BookingPage() {
                                 {checkingAvailability && (
                                     <div className="mt-3 flex items-center text-sm text-brand font-montserrat">
                                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-brand mr-2" aria-hidden="true"></div>
-                                        Menyemak tarikh…
+                                        Tengah semak tarikh…
                                     </div>
                                 )}
                             </div>
@@ -677,7 +677,7 @@ export default function BookingPage() {
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
                             <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Info Tetamu</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Isi maklumat anda untuk pengesahan tempahan.</p>
+                            <p className="text-ink-muted font-montserrat mt-2">Isi maklumat tetamu di bawah dulu ya.</p>
                         </div>
 
                         {/* Booking summary mini card */}
@@ -703,7 +703,7 @@ export default function BookingPage() {
                         {/* Form */}
                         <form id="guest-form" noValidate onSubmit={handleGuestSubmit}>
                             <p className="mb-4 text-sm leading-relaxed text-ink-muted">
-                                Kami menggunakan maklumat anda untuk mengurus tempahan dan mengesahkan identiti semasa daftar masuk.{' '}
+                                Kami guna maklumat ni untuk urus tempahan dan semak identiti masa check-in.{' '}
                                 <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">Baca dasar privasi</Link>
                             </p>
                             <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 space-y-5">
@@ -712,7 +712,7 @@ export default function BookingPage() {
                                 )}
 
                                 <div>
-                                    <label htmlFor={FIELD_IDS.name} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Nama Penuh <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                    <label htmlFor={FIELD_IDS.name} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Nama Penuh <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                     <input
                                         id={FIELD_IDS.name} name="name" type="text" autoComplete="name" maxLength={100}
                                         value={guestName} onChange={(e) => setGuestName(e.target.value)} onBlur={() => markTouched('name')}
@@ -725,7 +725,7 @@ export default function BookingPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div>
-                                        <label htmlFor={FIELD_IDS.phone} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. Telefon <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                        <label htmlFor={FIELD_IDS.phone} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. Telefon <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                         <input
                                             id={FIELD_IDS.phone} name="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={20}
                                             value={guestPhone} onChange={(e) => setGuestPhone(e.target.value)} onBlur={() => markTouched('phone')}
@@ -736,7 +736,7 @@ export default function BookingPage() {
                                         {showError('phone') && <p id={`${FIELD_IDS.phone}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.phone}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Email <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">E-mel <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                         <input
                                             id={FIELD_IDS.email} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254}
                                             value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} onBlur={() => markTouched('email')}
@@ -750,7 +750,7 @@ export default function BookingPage() {
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div>
-                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                         <input
                                             id={FIELD_IDS.ic} name="ic" type="text" autoComplete="off" maxLength={20}
                                             value={guestIc} onChange={(e) => setGuestIc(e.target.value)} onBlur={() => markTouched('ic')}
@@ -761,7 +761,7 @@ export default function BookingPage() {
                                         {showError('ic') && <p id={`${FIELD_IDS.ic}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.ic}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor={FIELD_IDS.count} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Bilangan Tetamu <span lang="en" className="ml-1 text-xs font-medium text-ink-muted">Required</span></label>
+                                        <label htmlFor={FIELD_IDS.count} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Bilangan Tetamu <span className="ml-1 text-xs font-medium text-ink-muted">Wajib</span></label>
                                         <input
                                             id={FIELD_IDS.count} name="guestCount" type="number" inputMode="numeric" min={1} max={MAX_GUESTS} step={1}
                                             value={guestCount} onChange={e => setGuestCount(e.target.value)}
@@ -798,8 +798,8 @@ export default function BookingPage() {
                 {currentStep === 3 && (
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
-                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Semak Booking</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Semak maklumat tempahan sebelum membuat bayaran.</p>
+                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Semak Tempahan</h1>
+                            <p className="text-ink-muted font-montserrat mt-2">Pastikan tarikh dan maklumat tetamu betul sebelum bayar.</p>
                         </div>
 
                         <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
@@ -825,7 +825,7 @@ export default function BookingPage() {
                                     {[
                                         ['Nama', guestName.trim()],
                                         ['No. Telefon', guestPhone.trim()],
-                                        ['Email', guestEmail.trim()],
+                                        ['E-mel', guestEmail.trim()],
                                         ['No. IC', guestIc.trim()],
                                         ['Tetamu', `${Number(guestCount)} orang`],
                                     ].map(([label, value]) => (
@@ -861,14 +861,14 @@ export default function BookingPage() {
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
-                                        <p>Kami akan menyimpan tarikh pilihan anda selama <strong>{HOLD_MINUTES} minit</strong> selepas anda menekan Bayar Deposit.</p>
+                                        <p>Kami simpan tarikh pilihan selama <strong>{HOLD_MINUTES} minit</strong> lepas tekan Bayar Deposit.</p>
                                         <p>
-                                            Deposit RM{depositAmount} <strong>tidak akan dikembalikan</strong> jika tempahan dibatalkan.
-                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} boleh dibayar secara online bila-bila masa selepas tempahan disahkan, atau pada hari check-in sebelum mengambil kunci.
+                                            Deposit RM{depositAmount} <strong>tak dipulangkan</strong> kalau batalkan tempahan.
+                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} boleh bayar online bila-bila masa lepas tempahan dah sah, termasuk pada hari check-in sebelum ambil kunci.
                                         </p>
                                         <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
-                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Refund Policy</Link>
-                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Shipping Policy</Link>
+                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar bayaran balik</Link>
+                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar penghantaran</Link>
                                         </p>
                                     </div>
                                 </div>

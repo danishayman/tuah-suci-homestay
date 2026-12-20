@@ -35,7 +35,7 @@ export default function Overview() {
 export function About() {
     return (
         <p className="max-w-[62ch] text-[15.5px] leading-relaxed text-ink-muted">
-            Bawa keluarga atau kawan-kawan bercuti di Pokok Sena. Satu rumah dan kolam renang khas untuk anda.
+            Jom bercuti di Pokok Sena dengan keluarga atau kawan-kawan. Rumah dan kolam renang tak perlu kongsi dengan tetamu lain.
             Petang boleh santai sambil tengok sawah, malam pula boleh buat BBQ. Dapur lengkap untuk masak
             sendiri dan semua bilik tidur ada aircond.
         </p>

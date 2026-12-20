@@ -1,11 +1,11 @@
 // Guest emails that carry invoices and receipts: shown in the email, attached as PDFs,
 // and linked to the printable page. SERVER ONLY.
 import type { Booking } from './supabase';
-import { BUSINESS, whatsAppUrl } from './business';
+import { BUSINESS } from './business';
 import { invoiceView, receiptView, formatMoney, formatDay, type DocumentView, type Field, type Label } from './documents';
 import { getReceipts, markReceiptEmailed, type Receipt } from './receipts';
 import { renderDocumentPdf } from './receipt-pdf';
-import { buttonHtml, escapeHtml, sendEmail } from './email';
+import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { balanceDue } from './pricing';
 import { documentUrl, statusUrl } from './site';
 
@@ -16,9 +16,6 @@ const LINE = '#E3DCCB';
 const CREAM = '#F8F4EA';
 
 const e = escapeHtml;
-
-
-const CONTACT_HTML = `<p>Any questions? Reply to this email or WhatsApp us at <a href="${whatsAppUrl}">${e(BUSINESS.phone)}</a>.</p>`;
 
 const fieldRows = (fields: Field[]) =>
     fields

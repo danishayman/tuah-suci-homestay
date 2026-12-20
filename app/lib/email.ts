@@ -50,4 +50,4 @@ export const buttonHtml = (href: string, label: string) =>
     `<p style="margin:24px 0"><a href="${escapeHtml(href)}" style="background:#183B4E;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;display:inline-block">${escapeHtml(label)}</a></p>`;
 
 export const CONTACT_HTML =
-    `<p>Ada soalan? Balas e-mel ini atau hubungi kami melalui WhatsApp di <a href="${whatsAppUrl}">${BUSINESS.phone}</a>.</p>`;
+    `<p>Any questions? Reply to this email or WhatsApp us at <a href="${whatsAppUrl}">${escapeHtml(BUSINESS.phone)}</a>.</p>`;

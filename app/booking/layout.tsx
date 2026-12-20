@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
     title: "Tempahan | Tuah Suci Homestay Kedah",
-    description: "Tempah penginapan di Tuah Suci Homestay Kedah. Pilih tarikh, isi maklumat, dan buat pembayaran secara dalam talian.",
+    description: "Tempah penginapan di Tuah Suci Homestay Kedah. Pilih tarikh, isi maklumat tetamu dan bayar deposit online.",
 };
 
 export default function BookingLayout({

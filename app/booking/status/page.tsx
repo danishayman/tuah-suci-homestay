@@ -32,58 +32,58 @@ type View =
 
 const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: string; tone: string }> = {
     confirmed: {
-        title: 'Tempahan Disahkan',
-        message: 'Terima kasih! Kami telah menerima deposit anda.',
+        title: 'Tempahan dah sah',
+        message: 'Terima kasih! Kami dah terima deposit.',
         tone: 'bg-success',
     },
     balanceDue: {
-        title: 'Bayaran Baki',
-        message: 'Sila jelaskan baki bayaran sebelum mengambil kunci.',
+        title: 'Bayaran baki',
+        message: 'Bayar baki dulu sebelum ambil kunci ya.',
         tone: 'bg-warning',
     },
     balanceProcessing: {
-        title: 'Bayaran Baki Sedang Diproses',
-        message: 'Kami sedang mengesahkan bayaran baki anda. Sila tunggu sebentar.',
+        title: 'Tengah semak bayaran baki',
+        message: 'Tunggu sekejap ya. Kami tengah sahkan bayaran baki.',
         tone: 'bg-warning',
     },
     balanceLate: {
-        title: 'Baki Belum Dibayar',
-        message: 'Tempoh bayaran baki secara online telah tamat. Sila hubungi kami melalui WhatsApp.',
+        title: 'Baki belum dibayar',
+        message: 'Dah tak boleh bayar baki online. WhatsApp kami untuk bantuan.',
         tone: 'bg-danger',
     },
     fullyPaid: {
-        title: 'Bayaran Penuh Diterima',
-        message: 'Terima kasih! Sila tunjukkan halaman ini semasa mengambil kunci.',
+        title: 'Dah bayar penuh',
+        message: 'Terima kasih! Tunjukkan halaman ni masa ambil kunci ya.',
         tone: 'bg-success',
     },
     processing: {
-        title: 'Bayaran Sedang Diproses',
-        message: 'Kami sedang mengesahkan bayaran anda. Sila tunggu sebentar.',
+        title: 'Tengah semak bayaran',
+        message: 'Tunggu sekejap ya. Kami tengah sahkan bayaran.',
         tone: 'bg-warning',
     },
     unpaid: {
-        title: 'Menunggu Bayaran',
-        message: 'Kami belum menerima bayaran. Semak status sebelum mencuba lagi.',
+        title: 'Menunggu bayaran',
+        message: 'Kami belum terima bayaran. Semak status dulu sebelum cuba lagi.',
         tone: 'bg-warning',
     },
     expired: {
-        title: 'Tempahan Tamat Tempoh',
-        message: 'Kami tidak menerima bayaran dalam tempoh yang ditetapkan. Sila buat tempahan baharu.',
+        title: 'Tempahan sementara dah tamat',
+        message: 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.',
         tone: 'bg-danger',
     },
     refund: {
-        title: 'Hubungi Kami melalui WhatsApp',
-        message: 'Kami menerima bayaran tetapi tarikh pilihan anda telah ditempah oleh tetamu lain. Kami akan mengembalikan bayaran anda.',
+        title: 'WhatsApp kami',
+        message: 'Kami dah terima bayaran, tapi tetamu lain dah tempah tarikh tu. Kami akan pulangkan bayaran tu.',
         tone: 'bg-danger',
     },
     notfound: {
-        title: 'Tempahan Tidak Ditemui',
-        message: 'Sila semak pautan tempahan atau hubungi kami melalui WhatsApp.',
+        title: 'Tempahan tak dijumpai',
+        message: 'Semak semula link tempahan atau WhatsApp kami.',
         tone: 'bg-danger',
     },
     error: {
-        title: 'Status Tidak Dapat Disemak',
-        message: 'Semak sambungan internet dan cuba lagi. Jika anda sudah membayar, jangan buat bayaran kedua.',
+        title: 'Tak dapat semak status',
+        message: 'Semak sambungan internet dan cuba lagi. Kalau dah bayar, jangan bayar sekali lagi.',
         tone: 'bg-warning',
     },
 };
@@ -92,7 +92,7 @@ function Spinner() {
     return (
         <div className="min-h-screen bg-cream flex items-center justify-center" role="status">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-t-2 border-brand" aria-hidden="true"></div>
-            <span className="sr-only">Tengah cek status booking…</span>
+            <span className="sr-only">Tengah semak status tempahan…</span>
         </div>
     );
 }
@@ -199,7 +199,7 @@ function BookingStatusContent() {
                 window.location.href = data.paymentUrl;
                 return;
             }
-            setBalanceError(data.error || 'Bayaran tidak dapat dimulakan. Sila cuba lagi.');
+            setBalanceError(data.error || 'Tak dapat mulakan bayaran. Cuba lagi ya.');
         } catch {
             setBalanceError('Semak sambungan internet dan cuba lagi.');
         }
@@ -210,7 +210,7 @@ function BookingStatusContent() {
     const isConfirmed = view === 'confirmed' || view === 'balanceDue' || view === 'balanceProcessing' || view === 'balanceLate' || view === 'fullyPaid';
     const balance = booking ? balanceDue(booking) : 0;
     const whatsappText = booking
-        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nEmail: ${booking.guest_email}\nCheck-in: ${formatDate(booking.check_in)}\nCheck-out: ${formatDate(booking.check_out)}\nBooking ID: ${booking.id}`
+        ? `Hi Tuah Suci Homestay, ini maklumat tempahan saya.\n\nNama: ${booking.guest_name}\nE-mel: ${booking.guest_email}\nCheck-in: ${formatDate(booking.check_in)}\nCheck-out: ${formatDate(booking.check_out)}\nID tempahan: ${booking.id}`
         : 'Hi Tuah Suci Homestay, saya perlukan bantuan dengan tempahan saya.';
 
     return (
@@ -254,8 +254,8 @@ function BookingStatusContent() {
                             </div>
                         ))}
                         {[
-                            ['Total', formatRM(booking.total_amount)],
-                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (telah dibayar)' : ''}`],
+                            ['Jumlah', formatRM(booking.total_amount)],
+                            ['Deposit', `${formatRM(booking.deposit_amount)}${isConfirmed ? ' (dah dibayar)' : ''}`],
                         ].map(([label, value]) => (
                             <div key={label} className="flex justify-between items-center gap-4 py-2 border-b border-line">
                                 <dt className="text-sm text-ink-muted font-montserrat shrink-0">{label}</dt>
@@ -273,7 +273,7 @@ function BookingStatusContent() {
                                 <dd className="text-lg font-bold text-ink font-playfair text-right">
                                     {formatRM(balance)}
                                     {booking.balance_status === 'paid' && (
-                                        <span className="block text-xs font-montserrat font-semibold text-success">FULL PAID</span>
+                                        <span className="block text-xs font-montserrat font-semibold text-success">Dah bayar penuh</span>
                                     )}
                                 </dd>
                             </div>
@@ -322,7 +322,7 @@ function BookingStatusContent() {
                         <>
                             {view === 'confirmed' && (
                                 <p className="text-sm text-ink-muted font-montserrat bg-cream rounded-lg px-4 py-3">
-                                    Anda boleh membayar baki sekarang jika mahu. Ini tidak wajib: baki juga boleh dibayar pada hari check-in (<strong>{booking && formatDate(booking.check_in)}</strong>) sebelum mengambil kunci. Kami akan menghantar pautan bayaran melalui email pada pagi hari check-in.
+                                    Tak perlu bayar awal. Boleh bayar baki sekarang atau pada hari check-in (<strong>{booking && formatDate(booking.check_in)}</strong>) sebelum ambil kunci. Kami akan hantar link bayaran melalui e-mel pada pagi check-in.
                                 </p>
                             )}
                             {balanceError && (
@@ -355,7 +355,7 @@ function BookingStatusContent() {
                             href="/booking"
                             className="block w-full py-3 rounded-lg bg-gold hover:bg-gold-hover text-ink font-montserrat font-bold text-center transition-all duration-200"
                         >
-                            Buat Tempahan Baharu
+                            Buat Tempahan Baru
                         </Link>
                     )}
 

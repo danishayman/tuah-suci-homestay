@@ -78,7 +78,7 @@ export default function BookingBox() {
             </p>
             <h2 id="tempah-heading" className="mt-3 text-base font-extrabold text-ink">Semak tarikh kosong</h2>
             <p className="mt-0.5 min-h-4 text-xs font-semibold text-ink-muted">
-                {today && <>{shortDate(nights[0])} – {shortDate(nights[nights.length - 1])} · pilih malam penginapan</>}
+                {today && <>{shortDate(nights[0])} – {shortDate(nights[nights.length - 1])} · pilih malam untuk menginap</>}
             </p>
 
             {failed ? (
@@ -104,7 +104,7 @@ export default function BookingBox() {
                     {nights.map((night) => {
                         const taken = booked?.has(night) ?? false;
                         const chosen = inRange(night);
-                        const state = !booked ? "sedang dimuatkan" : taken ? "Booked" : chosen ? "dipilih" : "kosong";
+                        const state = !booked ? "sedang dimuatkan" : taken ? "Ditempah" : chosen ? "dipilih" : "kosong";
                         return (
                             <li key={night}>
                                 <button
@@ -135,8 +135,8 @@ export default function BookingBox() {
             {!failed && (
                 <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-muted" aria-hidden="true">
                     <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border-[1.5px] border-field" />Kosong</span>
-                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" />Booked</span>
-                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-brand" />Pilihan anda</span>
+                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] border border-booked bg-booked-soft" />Ditempah</span>
+                    <span className="flex items-center gap-1.5"><i className="h-3 w-3 rounded-[3px] bg-brand" />Dipilih</span>
                 </div>
             )}
 
@@ -173,7 +173,7 @@ export default function BookingBox() {
             </div>
 
             <p className="mt-3 text-xs leading-relaxed text-ink-muted">
-                Deposit RM50 untuk 1 hingga 3 malam (tambah RM50 setiap malam lepas tu). Baki boleh bayar online bila-bila masa sebelum atau masa check-in. Check-in 3 PM, check-out 12 PM.
+                Deposit RM50 untuk 1 hingga 3 malam (tambah RM50 setiap malam lepas tu). Boleh bayar baki online lebih awal atau pada hari check-in sebelum ambil kunci. Check-in 3 petang, check-out 12 tengah hari.
             </p>
         </section>
     );

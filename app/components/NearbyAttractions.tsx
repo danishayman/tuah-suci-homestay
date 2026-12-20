@@ -13,7 +13,7 @@ type Attraction = {
 const attractions: Attraction[] = [
         {
             title: "Muzium Padi",
-            description: "Menghormati warisan padi Malaysia dengan pameran interaktif mengenai penanaman dan pemprosesan padi.",
+            description: "Tengok macam mana padi ditanam dan diproses.",
             distance: "15 min",
             imagePath: "/attractions/muzium-padi.jpg",
             linkUrl: "https://maps.app.goo.gl/UGVGLcRbS2Ke24A27",
@@ -21,7 +21,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Menara Alor Setar",
-            description: "Menara telekomunikasi dan pelancongan setinggi 165.5 meter dengan pemandangan panoramik bandar Alor Setar.",
+            description: "Tengok bandar Alor Setar dari atas menara.",
             distance: "25 min",
             imagePath: "/attractions/menara-alor-setar.jpg",
             linkUrl: "https://maps.app.goo.gl/2nn1HfkReHJ1XbyF9",
@@ -29,7 +29,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Masjid Zahir",
-            description: "Salah satu masjid tertua dan terindah di Malaysia dengan seni bina Islam yang menakjubkan.",
+            description: "Singgah tengok seni bina salah satu masjid tertua di Malaysia.",
             distance: "25 min",
             imagePath: "/attractions/masjid-zahir.jpg",
             linkUrl: "https://maps.app.goo.gl/ePegdcqnQ2xLJ8i47",
@@ -37,7 +37,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Bukit Mak Cun",
-            description: "Tempat menarik untuk hiking dan menikmati pemandangan indah dari puncak bukit.",
+            description: "Kalau suka hiking, boleh naik sampai ke puncak untuk tengok pemandangan.",
             distance: "50 min",
             imagePath: "/attractions/bukit-kokdiang.jpg",
             linkUrl: "https://maps.app.goo.gl/8WjugKsa97W741wZA",
@@ -45,7 +45,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Dataran Balai Besar",
-            description: "Kawasan bersejarah dan pusat aktiviti budaya di jantung bandar Alor Setar.",
+            description: "Jalan-jalan di kawasan bersejarah di tengah bandar Alor Setar.",
             distance: "25 min",
             imagePath: "/attractions/dataran-balai-besar.jpg",
             linkUrl: "https://maps.app.goo.gl/ChCUyENGBrDyH9To6",
@@ -53,7 +53,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Pekan Rabu",
-            description: "Pasar tradisional ikonik dengan pelbagai barangan tempatan, kraftangan dan makanan tradisional.",
+            description: "Cari kuih tradisional dan kraftangan untuk dibawa balik.",
             distance: "25 min",
             imagePath: "/attractions/pekan-rabu.jpg",
             linkUrl: "https://maps.app.goo.gl/PsTwarEm127RkoK36",
@@ -61,7 +61,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Hospital Sultanah Bahiyah",
-            description: "Hospital utama di Kedah dengan pelbagai kemudahan perubatan dan pakar.",
+            description: "Hospital utama di Kedah dengan khidmat doktor pakar.",
             distance: "5 min",
             imagePath: "/attractions/hospital-sultanah-bahiyah.jpg",
             linkUrl: "https://maps.app.goo.gl/PMANWERJTUxZqBzB9",
@@ -69,7 +69,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Lapangan Terbang Sultan Abdul Halim",
-            description: "Lapangan terbang utama di Kedah yang menghubungkan negeri ini dengan destinasi lain.",
+            description: "Lapangan terbang utama di Kedah.",
             distance: "20 min",
             imagePath: "/attractions/lapangan-terbang.jpg",
             linkUrl: "https://maps.app.goo.gl/2tviEyF1njjzG73P9",
@@ -77,7 +77,7 @@ const attractions: Attraction[] = [
         },
         {
             title: "Aman Central Mall",
-            description: "Pusat membeli-belah moden dengan pelbagai kedai, restoran dan hiburan.",
+            description: "Banyak pilihan kedai dan tempat makan untuk seisi keluarga.",
             distance: "20 min",
             imagePath: "/attractions/aman-central-mall.jpg",
             linkUrl: "https://maps.app.goo.gl/U9eDFwuWr8qg6ioW9",

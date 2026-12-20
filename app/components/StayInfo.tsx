@@ -7,9 +7,9 @@ const ROWS = [
     {
         Icon: LockIcon,
         term: "Deposit",
-        detail: "RM50 untuk 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Deposit ditolak daripada jumlah bayaran dan tidak akan dikembalikan jika tempahan dibatalkan.",
+        detail: "RM50 untuk 1 hingga 3 malam. Lepas tu, tambah RM50 untuk setiap malam tambahan. Deposit ni sebahagian daripada jumlah bayaran dan tak dipulangkan kalau batalkan tempahan.",
     },
-    { Icon: CardIcon, term: "Baki", detail: "Baki boleh dibayar secara online bila-bila masa selepas tempahan disahkan. Bayaran awal tidak wajib: anda juga boleh membayar pada hari check-in sebelum mengambil kunci." },
+    { Icon: CardIcon, term: "Baki", detail: "Bila tempahan dah sah, boleh bayar baki online bila-bila masa. Tak perlu bayar awal. Boleh juga bayar pada hari check-in sebelum ambil kunci." },
 ];
 
 export default function StayInfo() {

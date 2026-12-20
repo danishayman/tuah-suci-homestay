@@ -5,9 +5,9 @@ import { startBalancePayment } from '@/app/lib/bookings';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REFUSALS = {
-    not_confirmed: { status: 409, error: 'Tempahan belum disahkan.' },
-    already_paid: { status: 409, error: 'Baki tempahan telah dibayar.' },
-    too_late: { status: 403, error: 'Tempoh bayaran baki secara online telah tamat. Sila hubungi kami melalui WhatsApp.' },
+    not_confirmed: { status: 409, error: 'Tempahan belum sah lagi.' },
+    already_paid: { status: 409, error: 'Baki dah dibayar.' },
+    too_late: { status: 403, error: 'Dah tak boleh bayar baki online. WhatsApp kami untuk bantuan.' },
 } as const;
 
 // Starts (or resumes) the online balance payment. The unguessable booking id is the
@@ -17,12 +17,12 @@ export async function POST(request: Request) {
         const body = await request.json().catch(() => null);
         const id = body?.id;
         if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
-            return NextResponse.json({ error: 'Invalid booking id' }, { status: 400 });
+            return NextResponse.json({ error: 'ID tempahan tak sah.' }, { status: 400 });
         }
 
         const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
         if (error) throw error;
-        if (!data) return NextResponse.json({ error: 'Tempahan tidak ditemui.' }, { status: 404 });
+        if (!data) return NextResponse.json({ error: 'Tempahan tak dijumpai.' }, { status: 404 });
 
         const result = await startBalancePayment(data as Booking);
         if (!result.ok) {
@@ -32,6 +32,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ paymentUrl: result.checkoutUrl });
     } catch (error) {
         console.error('Error starting balance payment:', error);
-        return NextResponse.json({ error: 'Bayaran baki tidak dapat dimulakan. Sila cuba lagi.' }, { status: 500 });
+        return NextResponse.json({ error: 'Tak dapat mulakan bayaran baki. Cuba lagi ya.' }, { status: 500 });
     }
 }

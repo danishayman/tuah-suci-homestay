@@ -56,32 +56,32 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
 export default function Faq() {
     const faqItems = [
         {
-            question: "Bagaimana cara membuat tempahan?",
-            answer: "Pilih Tempah Sekarang, tetapkan tarikh check-in dan check-out, kemudian lengkapkan maklumat tetamu. Tempahan disahkan selepas kami menerima bayaran deposit. Jika anda perlukan bantuan, hubungi kami melalui WhatsApp di +60 17-524 0056.",
+            question: "Macam mana nak tempah?",
+            answer: "Tekan Tempah Sekarang, pilih tarikh check-in dan check-out, lepas tu isi maklumat tetamu. Bila kami terima deposit, tempahan terus sah. Kalau perlukan bantuan, WhatsApp kami di +60 17-524 0056.",
         },
         {
-            question: "Adakah saya perlu membayar jumlah penuh semasa menempah?",
-            answer: "Tidak. Deposit ialah RM50 untuk penginapan 1 hingga 3 malam. Mulai malam keempat, deposit bertambah RM50 bagi setiap malam tambahan. Kami akan menolak deposit daripada jumlah bayaran. Baki boleh dibayar secara online bila-bila masa selepas tempahan disahkan, atau pada hari check-in sebelum mengambil kunci.",
+            question: "Kena bayar penuh masa tempah?",
+            answer: "Tak perlu. Untuk 1 hingga 3 malam, deposit cuma RM50. Mulai malam keempat, tambah RM50 untuk setiap malam tambahan. Deposit ni sebahagian daripada jumlah bayaran. Bila tempahan dah sah, boleh bayar baki online bila-bila masa, termasuk pada hari check-in sebelum ambil kunci.",
         },
         {
-            question: "Adakah deposit dikembalikan jika saya membatalkan tempahan?",
-            answer: "Deposit tidak akan dikembalikan jika tempahan dibatalkan. Untuk menukar tarikh, hubungi kami melalui WhatsApp supaya kami boleh menyemak tarikh yang tersedia.",
+            question: "Kalau saya batalkan tempahan, boleh dapat balik deposit?",
+            answer: "Kalau batalkan tempahan, deposit tak dipulangkan. Nak tukar tarikh? WhatsApp kami dulu supaya kami boleh semak tarikh kosong.",
         },
         {
-            question: "Adakah homestay ini sesuai untuk keluarga dengan anak kecil?",
-            answer: "Ya. Terdapat ruang untuk anak-anak bermain dan kolam renang untuk kanak-kanak serta orang dewasa. Ibu bapa atau penjaga perlu sentiasa mengawasi anak-anak di kawasan kolam.",
+            question: "Sesuai tak kalau bawa anak kecil?",
+            answer: "Sesuai. Ada ruang untuk anak-anak bermain dan kolam renang untuk kanak-kanak dan orang dewasa. Ibu bapa atau penjaga kena sentiasa awasi anak-anak di kawasan kolam.",
         },
         {
-            question: "Adakah kolam renang dikongsi dengan tetamu lain?",
-            answer: "Tidak. Sepanjang penginapan, seluruh rumah dan kolam renang dikhaskan untuk anda dan tetamu dalam tempahan anda.",
+            question: "Kena kongsi kolam dengan tetamu lain?",
+            answer: "Tak perlu. Sepanjang menginap di sini, satu rumah dan kolam renang untuk anda dan tetamu yang datang bersama saja.",
         },
         {
-            question: "Apakah aktiviti dan tempat menarik yang berdekatan?",
-            answer: "Anda boleh berenang, mengadakan BBQ atau menikmati pemandangan sawah. Perjalanan dengan kereta ke Muzium Padi mengambil masa kira-kira 15 minit. Menara Alor Setar, Pekan Rabu dan Masjid Zahir pula sekitar 25 minit dari homestay.",
+            question: "Apa yang menarik dekat sini?",
+            answer: "Boleh berenang, buat BBQ atau santai sambil tengok sawah. Kalau naik kereta, Muzium Padi lebih kurang 15 minit dari sini. Menara Alor Setar, Pekan Rabu dan Masjid Zahir pula sekitar 25 minit.",
         },
         {
-            question: "Bolehkah saya mengadakan majlis kecil di homestay?",
-            answer: "Ya. Sila hubungi kami melalui WhatsApp terlebih dahulu untuk membincangkan majlis anda.",
+            question: "Boleh buat majlis kecil di homestay?",
+            answer: "Boleh. WhatsApp kami dulu untuk bincang tentang majlis tu.",
         },
     ];
 
@@ -93,7 +93,7 @@ export default function Faq() {
 
     return (
         <section id="soalan" aria-labelledby="soalan-heading" className="scroll-mt-20 border-t border-line py-9">
-            <h2 id="soalan-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Soalan Lazim (FAQ)</h2>
+            <h2 id="soalan-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Soalan yang selalu ditanya</h2>
             <div className="mt-3">
                 {faqItems.map((item, index) => (
                     <FaqItem
@@ -107,7 +107,7 @@ export default function Faq() {
                 ))}
             </div>
             <p className="mt-5 text-sm text-ink-muted">
-                Ada soalan lain? Call atau WhatsApp kami di{' '}
+                Ada soalan lain? Telefon atau WhatsApp kami di{' '}
                 <a href="tel:+60175240056" className="font-bold text-brand underline-offset-4 hover:underline">+6017-524 0056</a>.
             </p>
         </section>

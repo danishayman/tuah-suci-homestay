@@ -66,7 +66,7 @@ export default function HoldNotice({ initial }: { initial?: ActiveHold }) {
     if (!active || !seconds) return null;
 
     async function cancel(id: string) {
-        if (!window.confirm('Batalkan tempahan sementara dan lepaskan tarikh ini?')) return;
+        if (!window.confirm('Nak batalkan tempahan sementara dan lepaskan tarikh ni?')) return;
         setBusy(true);
         try {
             const response = await fetch('/api/booking-status', {
@@ -90,7 +90,7 @@ export default function HoldNotice({ initial }: { initial?: ActiveHold }) {
             <p className="mt-1">Masa untuk bayar deposit <strong role="timer" className="tabular-nums">
                 {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
             </strong></p>
-            {failed && <p role="alert" className="mt-2 text-danger">Pembatalan belum disahkan. Sila semak status bayaran.</p>}
+            {failed && <p role="alert" className="mt-2 text-danger">Kami belum dapat sahkan pembatalan. Semak status bayaran dulu.</p>}
             <div className="mt-3 flex flex-wrap items-center gap-3">
                 {!busy && !failed && <a className="rounded-lg bg-gold px-4 py-2 font-bold" href={active.url}>Sambung Bayar</a>}
                 <a className="underline" href={'/booking/status?id=' + active.id}>Semak status</a>

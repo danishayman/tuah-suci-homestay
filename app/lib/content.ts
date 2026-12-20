@@ -3,7 +3,7 @@
 export const PHONE_DISPLAY = '+6017-524 0056';
 export const PHONE_TEL = 'tel:+60175240056';
 export const WHATSAPP_URL =
-    'https://wa.me/60175240056?text=Tuah%20Suci%20Homestay%20-%20Saya%20berminat%20untuk%20tempah%20homestay.';
+    'https://wa.me/60175240056?text=Hai%2C%20saya%20nak%20tanya%20tentang%20tempahan%20Tuah%20Suci%20Homestay.';
 
 export type Photo = { src: string; alt: string; width: number; height: number };
 
