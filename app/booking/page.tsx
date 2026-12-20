@@ -704,7 +704,7 @@ export default function BookingPage() {
                         <form id="guest-form" noValidate onSubmit={handleGuestSubmit}>
                             <p className="mb-4 text-sm leading-relaxed text-ink-muted">
                                 Kami guna maklumat ni untuk urus tempahan dan semak identiti masa check-in.{' '}
-                                <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">Baca dasar privasi</Link>
+                                <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-brand underline underline-offset-4">Baca Privacy policy</Link>
                             </p>
                             <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 space-y-5">
                                 {error && (
@@ -867,8 +867,8 @@ export default function BookingPage() {
                                             Baki RM{balanceAmount.toLocaleString('ms-MY')} boleh bayar online bila-bila masa lepas tempahan dah sah, termasuk pada hari check-in sebelum ambil kunci.
                                         </p>
                                         <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
-                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar bayaran balik</Link>
-                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Dasar penghantaran</Link>
+                                            <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Refund policy</Link>
+                                            <Link href="/shipping-policy" target="_blank" rel="noopener noreferrer" className="underline">Shipping Policy</Link>
                                         </p>
                                     </div>
                                 </div>
