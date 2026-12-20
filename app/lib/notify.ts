@@ -73,17 +73,11 @@ export function whatsAppLink(phone: string, message: string): string | null {
     return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }
 
-/**
- * The message for the guest, for the owner to send on WhatsApp: a tap-to-send link that
- * opens WhatsApp with it ready, and the full text in a block Telegram lets you copy, for
- * pasting by hand (or when the guest's number cannot be turned into a link).
- */
 function whatsAppLine(booking: Booking, label: string, message: string): string {
     const link = whatsAppLink(booking.guest_phone, message);
-    const send = link
+    return link
         ? `📲 <a href="${escapeHtml(link)}">${escapeHtml(label)}</a>`
-        : `⚠️ Could not create a WhatsApp link for ${escapeHtml(booking.guest_phone)}. Copy the message below and send it manually.`;
-    return `${send}\n📋 Guest message (tap to copy):\n<pre>${escapeHtml(message)}</pre>`;
+        : '⚠️ WhatsApp link unavailable. Check the guest’s phone number.';
 }
 
 function confirmationWhatsApp(booking: Booking): string {
@@ -105,12 +99,13 @@ function confirmationWhatsApp(booking: Booking): string {
 
 function balanceWhatsApp(booking: Booking): string {
     return [
-        `Salam ${booking.guest_name}, hari ni tiba masa untuk check-in di Tuah Suci Homestay!`,
+        `Salam ${booking.guest_name}! 😊 Selamat datang ke Tuah Suci Homestay.`,
         '',
-        `Boleh bayar baki ${money(balanceDue(booking))} guna link ni sebelum ambil kunci:`,
+        `Boleh bayar baki ${money(balanceDue(booking))} guna link ni sebelum ambil kunci.`,
         statusUrl(booking.id),
         '',
-        'Terima kasih!',
+        'Terima kasih,',
+        'Hadi',
     ].join('\n');
 }
 
@@ -128,19 +123,24 @@ function icLastFour(booking: Booking): string {
 /** Booking details for the owner's Telegram messages, HTML-escaped. */
 function bookingLines(booking: Booking): string[] {
     return [
-        `Name: ${escapeHtml(booking.guest_name)}`,
-        `IC/passport (last 4 characters): ${escapeHtml(icLastFour(booking))}`,
-        `Phone: ${escapeHtml(booking.guest_phone)}`,
-        `Email: ${escapeHtml(booking.guest_email)}`,
-        `Check-in: ${formatDate(booking.check_in)}`,
-        `Check-out: ${formatDate(booking.check_out)}`,
-        `Nights: ${booking.total_nights}`,
-        `Guests: ${booking.guest_count}`,
-        `Total: ${money(booking.total_amount)}`,
-        `Deposit: ${money(booking.deposit_amount)}`,
-        `Balance: ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'paid' : 'unpaid'})`,
-        `Booking ID: ${booking.id}`,
-        `Guest booking and payment link: ${statusUrl(booking.id)}`,
+        '<b>Guest details</b>',
+        `<b>Name:</b> ${escapeHtml(booking.guest_name)}`,
+        `<b>IC/passport (last 4):</b> ${escapeHtml(icLastFour(booking))}`,
+        `<b>Phone:</b> ${escapeHtml(booking.guest_phone)}`,
+        `<b>Email:</b> ${escapeHtml(booking.guest_email)}`,
+        '',
+        '<b>Stay</b>',
+        `<b>Check-in:</b> ${formatDate(booking.check_in)}`,
+        `<b>Check-out:</b> ${formatDate(booking.check_out)}`,
+        `<b>Nights:</b> ${booking.total_nights} · <b>Guests:</b> ${booking.guest_count}`,
+        '',
+        '<b>Payment</b>',
+        `<b>Total:</b> ${money(booking.total_amount)}`,
+        `<b>Deposit:</b> ${money(booking.deposit_amount)}`,
+        `<b>Balance:</b> ${money(balanceDue(booking))} (${booking.balance_status === 'paid' ? 'paid' : 'unpaid'})`,
+        '',
+        `<b>Booking ID:</b> ${escapeHtml(booking.id)}`,
+        `🔗 <a href="${escapeHtml(statusUrl(booking.id))}">Open booking and payment page</a>`,
     ];
 }
 
@@ -225,11 +225,12 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
     const balance = balanceDue(booking);
     await sendTelegram(
         [
-            `✅ New booking confirmed. Deposit of ${money(booking.deposit_amount)} received.`,
+            '✅ <b>New booking confirmed</b>',
+            `Deposit received: <b>${money(booking.deposit_amount)}</b>`,
             '',
             ...bookingLines(booking),
             '',
-            ...(balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`] : []),
+            ...(balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`, ''] : []),
             calendarUpdated
                 ? '📅 Calendar updated.'
                 : '⚠️ Calendar update failed. Please block these dates manually.',
@@ -247,7 +248,8 @@ export async function notifyBalancePaid(booking: Booking, calendarUpdated: boole
         : false;
     await sendTelegram(
         [
-            `💰 Balance paid. ${escapeHtml(booking.guest_name)} can collect the keys after ID verification.`,
+            '💰 <b>Balance paid</b>',
+            '🔑 <b>Key handover:</b> Verify the guest’s name and the last four characters of their IC or passport before handing over the keys.',
             '',
             ...bookingLines(booking),
             '',
@@ -280,24 +282,28 @@ ${CONTACT_HTML}
 
 /** Check-in morning: tells the owner who arrives today and whether each has paid. */
 export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
-    const lines = bookings.map((b) =>
-        b.balance_status === 'paid'
-            ? `✅ ${escapeHtml(b.guest_name)} (Guests: ${b.guest_count}, Nights: ${b.total_nights}) - ID ending in ${escapeHtml(icLastFour(b))} - Paid in full`
-            : [
-                  `⏳ ${escapeHtml(b.guest_name)} (Guests: ${b.guest_count}, Nights: ${b.total_nights}) - ID ending in ${escapeHtml(icLastFour(b))} - Outstanding balance: ${money(balanceDue(b))} - ${escapeHtml(b.guest_phone)}`,
-                  `   Payment link: ${statusUrl(b.id)}`,
-                  `   ${whatsAppLine(b, `Send payment link to ${b.guest_name} via WhatsApp`, balanceWhatsApp(b))}`,
-                  '',
-              ].join('\n')
-    );
+    const entries = bookings.map((booking) => {
+        const paid = booking.balance_status === 'paid';
+        return [
+            `<b>${escapeHtml(booking.guest_name)}</b>`,
+            paid ? '✅ <b>Paid in full</b>' : `⏳ <b>Balance due: ${money(balanceDue(booking))}</b>`,
+            `<b>IC/passport (last 4):</b> ${escapeHtml(icLastFour(booking))}`,
+            `<b>Guests:</b> ${booking.guest_count} · <b>Nights:</b> ${booking.total_nights}`,
+            ...(!paid
+                ? [
+                      `<b>Phone:</b> ${escapeHtml(booking.guest_phone)}`,
+                      `🔗 <a href="${escapeHtml(statusUrl(booking.id))}">Open payment page</a>`,
+                      whatsAppLine(booking, 'Send payment link via WhatsApp', balanceWhatsApp(booking)),
+                  ]
+                : []),
+        ].join('\n');
+    });
     await sendTelegram(
         [
-            `🔑 Today’s check-ins (${formatDate(date)}): ${bookings.length}`,
-            '',
-            ...lines,
-            '',
-            'Before handing over the keys, confirm full payment and check the guest’s name and the last four characters of their IC or passport. You’ll receive an alert when the balance is paid.',
-        ].join('\n')
+            `🔑 <b>Today’s check-ins (${bookings.length})</b> · ${formatDate(date)}`,
+            ...entries,
+            '<b>Before handing over keys</b>\nConfirm full payment and check the guest’s name and the last four characters of their IC or passport. You’ll receive an alert when the balance is paid.',
+        ].join('\n\n')
     );
 }
 
@@ -305,7 +311,8 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
 export async function notifyRefundNeeded(booking: Booking): Promise<void> {
     await sendTelegram(
         [
-            '🚨 Refund required. Payment arrived after the hold expired and another guest booked the dates.',
+            '🚨 <b>Refund required</b>',
+            'Payment arrived after the hold expired and another guest booked the dates.',
             '',
             ...bookingLines(booking),
             `CHIP purchase: ${escapeHtml(String(booking.chip_purchase_id))}`,
