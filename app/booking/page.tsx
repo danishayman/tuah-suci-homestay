@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { format, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, isBefore, isAfter, startOfDay, addDays } from 'date-fns';
 import { ms } from 'date-fns/locale';
 import Link from 'next/link';
+import { ArrowRightIcon } from '@/app/components/icons';
 import { depositFor, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
 
 const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
@@ -12,7 +13,7 @@ const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
 const MAX_NIGHTS = 30;
 const MAX_GUESTS = 12;
 
-const TAKEN_MESSAGE = 'Tarikh yang dipilih sudah ditempah. Sila pilih tarikh lain.';
+const TAKEN_MESSAGE = 'Alamak, tarikh ni dah ada orang book. Cuba pilih tarikh lain ya.';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type CalendarEvent = {
@@ -44,8 +45,8 @@ const FIELD_IDS: Record<GuestField, string> = {
 // Steps for the booking wizard
 const STEPS = [
     { number: 1, label: 'Pilih Tarikh' },
-    { number: 2, label: 'Maklumat Tetamu' },
-    { number: 3, label: 'Pengesahan' },
+    { number: 2, label: 'Info Tetamu' },
+    { number: 3, label: 'Semak & Bayar' },
 ];
 
 async function fetchJson(url: string) {
@@ -58,15 +59,15 @@ function validateGuest(values: Record<GuestField, string>): Partial<Record<Guest
     const errors: Partial<Record<GuestField, string>> = {};
     const phoneDigits = values.phone.replace(/\D/g, '');
 
-    if (!values.name.trim()) errors.name = 'Sila masukkan nama penuh anda.';
+    if (!values.name.trim()) errors.name = 'Isi nama penuh dulu ya.';
 
-    if (!values.phone.trim()) errors.phone = 'Sila masukkan nombor telefon anda.';
-    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Nombor telefon ini tidak lengkap. Contoh: 012-3456789.';
+    if (!values.phone.trim()) errors.phone = 'Isi nombor telefon dulu ya.';
+    else if (phoneDigits.length < 9 || phoneDigits.length > 15) errors.phone = 'Nombor telefon ni tak cukup. Contoh: 012-3456789.';
 
-    if (!values.email.trim()) errors.email = 'Sila masukkan alamat e-mel anda.';
-    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Alamat e-mel ini tidak lengkap. Contoh: nama@email.com.';
+    if (!values.email.trim()) errors.email = 'Isi email dulu ya.';
+    else if (!EMAIL_PATTERN.test(values.email.trim())) errors.email = 'Email ni macam tak lengkap. Contoh: nama@email.com.';
 
-    if (!values.ic.trim()) errors.ic = 'Sila masukkan nombor kad pengenalan anda.';
+    if (!values.ic.trim()) errors.ic = 'Isi nombor IC dulu ya.';
 
     return errors;
 }
@@ -121,6 +122,26 @@ export default function BookingPage() {
     // Month navigation
     const prevMonth = () => setCurrentDate(subMonths(currentDate, 1));
     const nextMonth = () => setCurrentDate(addMonths(currentDate, 1));
+
+    // Dates picked in the homepage booking box arrive as ?checkIn=yyyy-MM-dd&checkOut=yyyy-MM-dd.
+    // Read once on mount (the URL is only known in the browser); the availability check below still confirms them.
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from the URL, not derived state */
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const toLocalDate = (value: string | null) => {
+            if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+            const [y, m, d] = value.split('-').map(Number);
+            const date = new Date(y, m - 1, d);
+            return Number.isNaN(date.getTime()) ? null : date;
+        };
+        const checkIn = toLocalDate(params.get('checkIn'));
+        const checkOut = toLocalDate(params.get('checkOut'));
+        if (!checkIn || isBefore(checkIn, startOfDay(new Date()))) return;
+        setSelectedCheckIn(checkIn);
+        setCurrentDate(checkIn);
+        if (checkOut && isAfter(checkOut, checkIn)) setSelectedCheckOut(checkOut);
+    }, []);
+    /* eslint-enable react-hooks/set-state-in-effect */
 
     // Move focus to the new step's heading so keyboard and screen reader users land on it.
     useEffect(() => {
@@ -184,7 +205,7 @@ export default function BookingPage() {
             if (!selectedCheckIn || !selectedCheckOut) return;
 
             if (differenceInCalendarDays(selectedCheckOut, selectedCheckIn) > MAX_NIGHTS) {
-                setError(`Tempahan maksimum ialah ${MAX_NIGHTS} malam. Sila pilih tarikh daftar keluar yang lebih awal.`);
+                setError(`Paling lama boleh book ${MAX_NIGHTS} malam je. Pilih tarikh check-out yang lebih awal.`);
                 return;
             }
 
@@ -200,7 +221,7 @@ export default function BookingPage() {
             } catch {
                 if (cancelled) return;
                 setAvailabilityFailed(true);
-                setError('Kami tidak dapat menyemak kekosongan sekarang. Semak sambungan internet anda dan cuba lagi.');
+                setError('Tak dapat check tarikh kosong sekarang. Cek internet dan cuba lagi.');
             } finally {
                 if (!cancelled) setCheckingAvailability(false);
             }
@@ -271,7 +292,7 @@ export default function BookingPage() {
                 if (wouldCrossBookedDate(selectedCheckIn, day)) {
                     setSelectedCheckIn(day);
                     setSelectedCheckOut(null);
-                    setError(`Julat itu merangkumi tarikh yang telah ditempah, jadi ${format(day, 'd MMMM', { locale: ms })} kini tarikh daftar masuk anda. Pilih tarikh daftar keluar.`);
+                    setError(`Tarikh tu terkena hari yang dah ada orang book, jadi ${format(day, 'd MMMM', { locale: ms })} sekarang jadi tarikh check-in. Pilih tarikh check-out pula.`);
                     return;
                 }
                 setSelectedCheckOut(day);
@@ -318,7 +339,7 @@ export default function BookingPage() {
                 }),
             });
         } catch {
-            setError('Tiada sambungan internet. Semak sambungan anda dan tekan Bayar Deposit sekali lagi.');
+            setError('Internet terputus. Cek line dan tekan Bayar Deposit sekali lagi.');
             setIsSubmitting(false);
             return;
         }
@@ -345,7 +366,7 @@ export default function BookingPage() {
             const serverFailed = response.status >= 500 || response.ok;
             setError(!serverFailed && data.error
                 ? data.error
-                : 'Kami tidak dapat memulakan pembayaran. Tiada bayaran dikenakan. Sila cuba lagi, atau hubungi kami di WhatsApp +60 17-524 0056.');
+                : 'Payment tak dapat start, tapi jangan risau, takde duit ditolak. Cuba lagi, atau WhatsApp kami di +60 17-524 0056.');
             setIsSubmitting(false);
             return;
         }
@@ -357,11 +378,11 @@ export default function BookingPage() {
 
     const canProceedStep1 = Boolean(selectedCheckIn && selectedCheckOut && isAvailable && !checkingAvailability);
     const step1Hint = !selectedCheckIn
-        ? 'Pilih tarikh daftar masuk untuk meneruskan.'
+        ? 'Pilih tarikh check-in dulu.'
         : !selectedCheckOut
-            ? 'Pilih tarikh daftar keluar untuk meneruskan.'
+            ? 'Pilih tarikh check-out pula.'
             : checkingAvailability
-                ? 'Menyemak kekosongan…'
+                ? 'Tengah check tarikh…'
                 : null;
 
     const handleDateInput = (value: string, which: 'in' | 'out') => {
@@ -381,13 +402,13 @@ export default function BookingPage() {
     };
 
     const errorBox = error && (
-        <div role="alert" className="mt-3 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
+        <div role="alert" className="mt-3 bg-booked-soft border border-danger/30 text-danger px-4 py-3 rounded-lg text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
             <span>{error}</span>
             {availabilityFailed && (
                 <button
                     type="button"
                     onClick={() => setAvailabilityAttempt(attempt => attempt + 1)}
-                    className="font-semibold underline underline-offset-2 hover:text-red-900 cursor-pointer"
+                    className="font-semibold underline underline-offset-2 hover:text-danger cursor-pointer"
                 >
                     Cuba lagi
                 </button>
@@ -398,36 +419,36 @@ export default function BookingPage() {
     return (
         <div className="min-h-screen bg-cream">
             {/* Header */}
-            <div className="bg-gradient-to-r from-ink to-brand text-white">
-                <div className="max-w-4xl mx-auto px-4 sm:px-8 py-6">
+            <header className="bg-white">
+                <div className="max-w-4xl mx-auto px-4 sm:px-8 pt-4 pb-6">
                     <div className="flex items-center justify-between mb-6">
-                        <Link href="/" className="flex items-center text-white/80 hover:text-white transition-colors font-montserrat text-sm">
+                        <Link href="/" className="flex items-center -ml-2 px-2 py-2 rounded-lg text-ink-muted hover:text-brand hover:bg-wall transition-colors text-sm font-semibold">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                             </svg>
                             Kembali
                         </Link>
-                        <p className="font-playfair text-xl font-bold">Tuah Suci Homestay</p>
+                        <p className="font-playfair text-xl font-extrabold text-brand">Tuah Suci Homestay</p>
                     </div>
 
                     {/* Step Indicator */}
                     {/* Three equal columns so the indicator fits any width; labels may wrap on narrow phones. */}
-                    <ol className="grid grid-cols-3 max-w-md mx-auto" aria-label="Langkah tempahan">
+                    <ol className="grid grid-cols-3 max-w-md mx-auto" aria-label="Langkah booking">
                         {STEPS.map((step, index) => (
                             <li key={step.number} className="relative flex flex-col items-center text-center px-1" aria-current={currentStep === step.number ? 'step' : undefined}>
                                 {index < STEPS.length - 1 && (
                                     // Runs from this circle's right edge to the next circle's left edge.
                                     <div aria-hidden="true" className={`
                     absolute top-5 left-[calc(50%+1.75rem)] right-[calc(-50%+1.75rem)] h-0.5 transition-all duration-300
-                    ${currentStep > step.number ? 'bg-gold' : 'bg-on-dark-muted/40'}
+                    ${currentStep > step.number ? 'bg-brand' : 'bg-line'}
                   `} />
                                 )}
                                 <div aria-hidden="true" className={`
                     w-10 h-10 rounded-full flex items-center justify-center font-montserrat font-bold text-sm
                     transition-all duration-300
                     ${currentStep >= step.number
-                                        ? 'bg-gold border-2 border-gold text-ink'
-                                        : 'border-2 border-on-dark-muted text-on-dark-muted'
+                                        ? 'bg-brand border-2 border-brand text-white'
+                                        : 'border-2 border-line bg-white text-ink-faint'
                                     }
                   `}>
                                     {currentStep > step.number ? (
@@ -438,7 +459,7 @@ export default function BookingPage() {
                                 </div>
                                 <span className={`
                     mt-2 text-xs font-montserrat font-medium leading-snug text-balance
-                    ${currentStep >= step.number ? 'text-white' : 'text-on-dark-muted'}
+                    ${currentStep >= step.number ? 'text-ink font-bold' : 'text-ink-faint'}
                   `}>
                                     <span className="sr-only">Langkah {step.number}: </span>
                                     {step.label}
@@ -448,7 +469,8 @@ export default function BookingPage() {
                         ))}
                     </ol>
                 </div>
-            </div>
+                <div className="porch-tiles" aria-hidden="true" />
+            </header>
 
             {/* Content */}
             <main className="max-w-4xl mx-auto px-4 sm:px-8 py-8">
@@ -457,16 +479,16 @@ export default function BookingPage() {
                 {currentStep === 1 && (
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
-                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-bold text-ink outline-none">Pilih Tarikh</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Pilih tarikh daftar masuk dan daftar keluar anda</p>
-                            <p className="text-gold-ink font-montserrat font-semibold mt-1">RM350 semalam</p>
+                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Pilih Tarikh</h1>
+                            <p className="text-ink-muted font-montserrat mt-2">Pilih tarikh check-in dan check-out</p>
+                            <p className="text-brand font-montserrat font-semibold mt-1">RM350 semalam</p>
                         </div>
 
                         {/* Date inputs for manual entry */}
-                        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+                        <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 mb-6">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label htmlFor="check-in" className="block text-sm font-semibold text-ink font-montserrat mb-2">Daftar Masuk</label>
+                                    <label htmlFor="check-in" className="block text-sm font-semibold text-ink font-montserrat mb-2">Check-in</label>
                                     <input
                                         id="check-in"
                                         type="date"
@@ -477,7 +499,7 @@ export default function BookingPage() {
                                     />
                                 </div>
                                 <div>
-                                    <label htmlFor="check-out" className="block text-sm font-semibold text-ink font-montserrat mb-2">Daftar Keluar</label>
+                                    <label htmlFor="check-out" className="block text-sm font-semibold text-ink font-montserrat mb-2">Check-out</label>
                                     <input
                                         id="check-out"
                                         type="date"
@@ -492,11 +514,11 @@ export default function BookingPage() {
 
                             {/* Price summary */}
                             {totalNights > 0 && (
-                                <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap justify-between items-center gap-2">
+                                <div className="mt-4 pt-4 border-t border-line flex flex-wrap justify-between items-center gap-2">
                                     <span className="text-ink-muted font-montserrat">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                     <span className="text-2xl font-playfair font-bold text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     <span className="w-full text-sm text-ink-muted font-montserrat">
-                                        Bayar deposit RM{depositAmount} sekarang, baki RM{balanceAmount.toLocaleString('ms-MY')} pada hari daftar masuk.
+                                        Bayar deposit RM{depositAmount} je sekarang, baki RM{balanceAmount.toLocaleString('ms-MY')} bayar masa check-in.
                                     </span>
                                 </div>
                             )}
@@ -505,7 +527,7 @@ export default function BookingPage() {
                                 {checkingAvailability && (
                                     <div className="mt-3 flex items-center text-sm text-brand font-montserrat">
                                         <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-brand mr-2" aria-hidden="true"></div>
-                                        Menyemak kekosongan…
+                                        Tengah check tarikh…
                                     </div>
                                 )}
                             </div>
@@ -514,8 +536,8 @@ export default function BookingPage() {
                         </div>
 
                         {/* Calendar */}
-                        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
-                            <div className="bg-gradient-to-r from-ink to-brand text-white p-4 flex justify-between items-center">
+                        <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
+                            <div className="bg-brand text-white p-4 flex justify-between items-center">
                                 <button type="button" onClick={prevMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan sebelumnya">
                                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -530,12 +552,12 @@ export default function BookingPage() {
                             </div>
 
                             {calendarError && !calendarLoading && (
-                                <div role="status" className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-3 text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
-                                    <span>Sesetengah tarikh yang telah ditempah tidak dapat dimuatkan. Tarikh pilihan anda tetap akan disemak sebelum pembayaran.</span>
+                                <div role="status" className="bg-warning/10 border-b border-warning/30 text-ink px-4 py-3 text-sm font-montserrat flex flex-wrap items-center justify-between gap-3">
+                                    <span>Ada tarikh yang dah di-book tak dapat load. Jangan risau, tarikh yang dipilih tetap akan dicek sebelum bayar.</span>
                                     <button
                                         type="button"
                                         onClick={() => setCalendarAttempt(attempt => attempt + 1)}
-                                        className="font-semibold underline underline-offset-2 hover:text-amber-950 cursor-pointer"
+                                        className="font-semibold underline underline-offset-2 hover:text-ink cursor-pointer"
                                     >
                                         Cuba lagi
                                     </button>
@@ -575,13 +597,13 @@ export default function BookingPage() {
                                                 // The check-out day is not a night, so a booked check-out day is fine.
                                                 const bookedNight = booked && !isPast && (isCheckIn || inRange);
 
-                                                const stateLabel = bookedNight ? `${isCheckIn ? 'tarikh daftar masuk' : 'dalam tempoh pilihan'}, tetapi telah ditempah`
-                                                    : isCheckIn ? 'tarikh daftar masuk'
-                                                        : isCheckOut ? 'tarikh daftar keluar'
-                                                            : inRange ? 'dalam tempoh pilihan'
-                                                                : isPast ? 'telah berlalu'
-                                                                    : booked ? 'telah ditempah'
-                                                                        : 'tersedia';
+                                                const stateLabel = bookedNight ? `${isCheckIn ? 'tarikh check-in' : 'dalam tarikh pilihan'}, tapi dah ada orang book`
+                                                    : isCheckIn ? 'tarikh check-in'
+                                                        : isCheckOut ? 'tarikh check-out'
+                                                            : inRange ? 'dalam tarikh pilihan'
+                                                                : isPast ? 'dah lepas'
+                                                                    : booked ? 'dah ada orang book'
+                                                                        : 'kosong';
 
                                                 return (
                                                     <button
@@ -593,26 +615,24 @@ export default function BookingPage() {
                                                         aria-current={isToday ? 'date' : undefined}
                                                         aria-label={`${format(day, 'EEEE, d MMMM yyyy', { locale: ms })}, ${stateLabel}`}
                                                         className={`
-                              relative p-2 sm:p-3 text-center rounded-lg font-montserrat text-sm
+                              relative p-2 sm:p-3 text-center rounded-lg border-[1.5px] border-transparent font-montserrat text-sm tabular-nums
                               transition-all duration-200
                               focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
                               disabled:cursor-default
                               ${isPast ? 'text-ink-faint' : ''}
-                              ${booked && !isPast && !isCheckOut ? 'bg-booked-soft text-booked line-through decoration-booked/60' : ''}
+                              ${booked && !isPast && !isCheckOut ? 'bg-[#E9EDEF] text-ink-faint line-through' : ''}
                               ${bookedNight ? 'ring-2 ring-booked font-bold' : ''}
-                              ${!booked && !isPast && !isCheckIn && !isCheckOut && !inRange ? 'bg-avail-soft text-avail hover:bg-avail/15 cursor-pointer' : ''}
+                              ${!booked && !isPast && !isCheckIn && !isCheckOut && !inRange ? 'bg-white !border-line text-ink font-semibold hover:!border-brand cursor-pointer' : ''}
                               ${isCheckIn && !bookedNight ? 'bg-brand text-white font-bold' : ''}
                               ${isCheckOut ? 'bg-ink text-white font-bold' : ''}
-                              ${inRange && !bookedNight ? 'bg-brand/15 text-ink' : ''}
-                              ${isToday && !isCheckIn && !isCheckOut && !bookedNight ? 'ring-2 ring-brand' : ''}
-                              ${isClickable ? 'motion-safe:hover:scale-105' : ''}
+                              ${inRange && !bookedNight ? 'bg-brand text-white font-bold' : ''}
+                              
+                              
                             `}
                                                     >
                                                         {format(day, 'd')}
                                                         {isToday && !isCheckIn && !isCheckOut && (
-                                                            <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2" aria-hidden="true">
-                                                                <span className="relative inline-flex rounded-full h-2 w-2 bg-brand"></span>
-                                                            </span>
+                                                            <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-ink" aria-hidden="true" />
                                                         )}
                                                     </button>
                                                 );
@@ -622,10 +642,10 @@ export default function BookingPage() {
                                 )}
                             </div>
 
-                            <div className="border-t border-gray-100 p-3 bg-gray-50">
+                            <div className="border-t border-line p-3 bg-cream">
                                 <div className="flex flex-wrap justify-center gap-4 text-xs font-montserrat text-ink">
-                                    <div className="flex items-center"><div className="w-3 h-3 bg-avail-soft border border-avail/50 rounded mr-1.5" aria-hidden="true"></div>Tersedia</div>
-                                    <div className="flex items-center"><span className="mr-1.5 px-1 rounded bg-booked-soft text-booked line-through decoration-booked/60 leading-none" aria-hidden="true">12</span>Ditempah</div>
+                                    <div className="flex items-center"><div className="w-3 h-3 bg-white border-[1.5px] border-field rounded-[3px] mr-1.5" aria-hidden="true"></div>Kosong</div>
+                                    <div className="flex items-center"><span className="mr-1.5 h-3 w-3 rounded-[3px] bg-[#E9EDEF]" aria-hidden="true"></span>Dah booked</div>
                                     <div className="flex items-center"><div className="w-3 h-3 bg-brand rounded mr-1.5" aria-hidden="true"></div>Dipilih</div>
                                 </div>
                             </div>
@@ -642,12 +662,12 @@ export default function BookingPage() {
                   px-8 py-3.5 rounded-lg font-montserrat font-bold tracking-wide text-center transition-all duration-200
                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
                   ${canProceedStep1
-                                        ? 'bg-gold text-ink hover:bg-gold-hover shadow-lg hover:shadow-xl motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 cursor-pointer'
-                                        : 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                                        ? 'bg-gold text-ink hover:bg-gold-hover shadow-[0_8px_18px_-10px_rgba(134,96,28,0.8)] motion-safe:active:scale-[0.98] cursor-pointer'
+                                        : 'bg-line text-ink-faint cursor-not-allowed'
                                     }
                 `}
                             >
-                                Seterusnya →
+                                <span className="inline-flex items-center gap-2">Seterusnya <ArrowRightIcon className="h-5 w-5" /></span>
                             </button>
                         </div>
                     </div>
@@ -657,22 +677,22 @@ export default function BookingPage() {
                 {currentStep === 2 && (
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
-                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-bold text-ink outline-none">Maklumat Tetamu</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Sila isi maklumat anda untuk meneruskan tempahan</p>
+                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Info Tetamu</h1>
+                            <p className="text-ink-muted font-montserrat mt-2">Isi sikit info untuk booking ni</p>
                         </div>
 
                         {/* Booking summary mini card */}
-                        <div className="bg-white rounded-xl shadow-md p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
+                        <div className="bg-white rounded-2xl border border-line p-4 mb-6 flex flex-wrap items-center justify-between gap-4">
                             <div className="flex items-center gap-6 font-montserrat text-sm">
                                 <div>
-                                    <span className="text-ink-muted block text-xs">Daftar Masuk</span>
+                                    <span className="text-ink-muted block text-xs">Check-in</span>
                                     <span className="font-semibold text-ink">{selectedCheckIn ? format(selectedCheckIn, 'd MMM yyyy', { locale: ms }) : '-'}</span>
                                 </div>
                                 <svg className="w-4 h-4 text-ink/30" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                                 </svg>
                                 <div>
-                                    <span className="text-ink-muted block text-xs">Daftar Keluar</span>
+                                    <span className="text-ink-muted block text-xs">Check-out</span>
                                     <span className="font-semibold text-ink">{selectedCheckOut ? format(selectedCheckOut, 'd MMM yyyy', { locale: ms }) : '-'}</span>
                                 </div>
                             </div>
@@ -683,9 +703,9 @@ export default function BookingPage() {
 
                         {/* Form */}
                         <form id="guest-form" noValidate onSubmit={handleGuestSubmit}>
-                            <div className="bg-white rounded-xl shadow-lg p-6 space-y-5">
+                            <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] p-6 space-y-5">
                                 {error && (
-                                    <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm font-montserrat">{error}</div>
+                                    <div role="alert" className="bg-booked-soft border border-danger/30 text-danger px-4 py-3 rounded-lg text-sm font-montserrat">{error}</div>
                                 )}
 
                                 <div>
@@ -697,7 +717,7 @@ export default function BookingPage() {
                                         placeholder="Nama seperti dalam IC"
                                         className={inputClass(Boolean(showError('name')))}
                                     />
-                                    {showError('name') && <p id={`${FIELD_IDS.name}-error`} className="mt-1.5 text-sm text-red-700 font-montserrat">{fieldErrors.name}</p>}
+                                    {showError('name') && <p id={`${FIELD_IDS.name}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.name}</p>}
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -710,10 +730,10 @@ export default function BookingPage() {
                                             placeholder="012-3456789"
                                             className={inputClass(Boolean(showError('phone')))}
                                         />
-                                        {showError('phone') && <p id={`${FIELD_IDS.phone}-error`} className="mt-1.5 text-sm text-red-700 font-montserrat">{fieldErrors.phone}</p>}
+                                        {showError('phone') && <p id={`${FIELD_IDS.phone}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.phone}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">E-mel</label>
+                                        <label htmlFor={FIELD_IDS.email} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Email</label>
                                         <input
                                             id={FIELD_IDS.email} name="email" type="email" autoComplete="email" inputMode="email" maxLength={254}
                                             value={guestEmail} onChange={(e) => setGuestEmail(e.target.value)} onBlur={() => markTouched('email')}
@@ -721,13 +741,13 @@ export default function BookingPage() {
                                             placeholder="contoh@email.com"
                                             className={inputClass(Boolean(showError('email')))}
                                         />
-                                        {showError('email') && <p id={`${FIELD_IDS.email}-error`} className="mt-1.5 text-sm text-red-700 font-montserrat">{fieldErrors.email}</p>}
+                                        {showError('email') && <p id={`${FIELD_IDS.email}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.email}</p>}
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                     <div>
-                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. Kad Pengenalan</label>
+                                        <label htmlFor={FIELD_IDS.ic} className="block text-sm font-semibold text-ink font-montserrat mb-1.5">No. IC</label>
                                         <input
                                             id={FIELD_IDS.ic} name="ic" type="text" autoComplete="off" maxLength={20}
                                             value={guestIc} onChange={(e) => setGuestIc(e.target.value)} onBlur={() => markTouched('ic')}
@@ -735,10 +755,10 @@ export default function BookingPage() {
                                             placeholder="000000-00-0000"
                                             className={inputClass(Boolean(showError('ic')))}
                                         />
-                                        {showError('ic') && <p id={`${FIELD_IDS.ic}-error`} className="mt-1.5 text-sm text-red-700 font-montserrat">{fieldErrors.ic}</p>}
+                                        {showError('ic') && <p id={`${FIELD_IDS.ic}-error`} className="mt-1.5 text-sm text-danger font-montserrat">{fieldErrors.ic}</p>}
                                     </div>
                                     <div>
-                                        <label htmlFor="guest-count" className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Bilangan Tetamu</label>
+                                        <label htmlFor="guest-count" className="block text-sm font-semibold text-ink font-montserrat mb-1.5">Berapa Orang</label>
                                         <select
                                             id="guest-count" name="guestCount"
                                             value={guestCount} onChange={(e) => setGuestCount(parseInt(e.target.value))}
@@ -757,15 +777,15 @@ export default function BookingPage() {
                                 <button
                                     type="button"
                                     onClick={() => setCurrentStep(1)}
-                                    className="px-6 py-3 rounded-lg font-montserrat font-semibold text-center text-ink bg-white border-2 border-gray-200 hover:border-brand transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                    className="px-6 py-3 rounded-lg font-montserrat font-semibold text-center text-ink bg-white border-2 border-line hover:border-brand transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                 >
-                                    ← Kembali
+                                    <span className="inline-flex items-center gap-2"><ArrowRightIcon className="h-5 w-5 rotate-180" /> Kembali</span>
                                 </button>
                                 <button
                                     type="submit"
-                                    className="px-8 py-3.5 rounded-lg font-montserrat font-bold tracking-wide text-center transition-all duration-200 bg-gold text-ink hover:bg-gold-hover shadow-lg hover:shadow-xl motion-safe:hover:-translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                    className="px-8 py-3.5 rounded-lg font-montserrat font-bold tracking-wide text-center transition-all duration-200 bg-gold text-ink hover:bg-gold-hover shadow-[0_8px_18px_-10px_rgba(134,96,28,0.8)] motion-safe:active:scale-[0.98] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                                 >
-                                    Seterusnya →
+                                    <span className="inline-flex items-center gap-2">Seterusnya <ArrowRightIcon className="h-5 w-5" /></span>
                                 </button>
                             </div>
                         </form>
@@ -776,36 +796,36 @@ export default function BookingPage() {
                 {currentStep === 3 && (
                     <div className="animate-fadeIn">
                         <div className="text-center mb-8">
-                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-bold text-ink outline-none">Pengesahan Tempahan</h1>
-                            <p className="text-ink-muted font-montserrat mt-2">Sila semak maklumat anda sebelum membuat pembayaran</p>
+                            <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Semak Booking</h1>
+                            <p className="text-ink-muted font-montserrat mt-2">Cek semua betul dulu sebelum bayar</p>
                         </div>
 
-                        <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+                        <div className="bg-white rounded-2xl border border-line shadow-[0_14px_40px_-28px_rgba(34,41,46,0.5)] overflow-hidden">
                             {/* Booking Summary */}
-                            <div className="bg-gradient-to-r from-ink to-brand text-white p-6">
-                                <h2 className="font-playfair text-xl font-bold mb-1">Tuah Suci Homestay</h2>
-                                <p className="text-white/70 font-montserrat text-sm">Pokok Sena, Kedah Darul Aman</p>
+                            <div className="bg-wall border-b border-line p-6">
+                                <h2 className="font-playfair text-xl font-extrabold text-ink mb-1">Tuah Suci Homestay</h2>
+                                <p className="text-ink-muted text-sm">Kampung Teluk Jamat, Pokok Sena, Kedah</p>
                             </div>
 
                             <div className="p-6 space-y-4">
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-cream rounded-lg p-4">
-                                        <span className="text-xs text-ink-muted font-montserrat block mb-1">Daftar Masuk</span>
+                                        <span className="text-xs text-ink-muted font-montserrat block mb-1">Check-in</span>
                                         <span className="font-semibold text-ink font-montserrat">{selectedCheckIn ? format(selectedCheckIn, 'd MMM yyyy', { locale: ms }) : '-'}</span>
                                     </div>
                                     <div className="bg-cream rounded-lg p-4">
-                                        <span className="text-xs text-ink-muted font-montserrat block mb-1">Daftar Keluar</span>
+                                        <span className="text-xs text-ink-muted font-montserrat block mb-1">Check-out</span>
                                         <span className="font-semibold text-ink font-montserrat">{selectedCheckOut ? format(selectedCheckOut, 'd MMM yyyy', { locale: ms }) : '-'}</span>
                                     </div>
                                 </div>
 
-                                <dl className="border-t border-gray-100 pt-4 space-y-3">
+                                <dl className="border-t border-line pt-4 space-y-3">
                                     {[
                                         ['Nama', guestName.trim()],
                                         ['No. Telefon', guestPhone.trim()],
-                                        ['E-mel', guestEmail.trim()],
+                                        ['Email', guestEmail.trim()],
                                         ['No. IC', guestIc.trim()],
-                                        ['Bilangan Tetamu', `${guestCount} orang`],
+                                        ['Tetamu', `${guestCount} orang`],
                                     ].map(([label, value]) => (
                                         <div key={label} className="flex justify-between gap-4 font-montserrat text-sm">
                                             <dt className="text-ink-muted shrink-0">{label}</dt>
@@ -814,23 +834,23 @@ export default function BookingPage() {
                                     ))}
                                 </dl>
 
-                                <div className="border-t border-gray-100 pt-4">
+                                <div className="border-t border-line pt-4">
                                     <div className="flex justify-between font-montserrat text-sm mb-2">
                                         <span className="text-ink-muted">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
                                         <span className="text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
                                     </div>
-                                    <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-gray-200">
-                                        <span className="text-ink-muted">Baki, dibayar dalam talian pada hari daftar masuk</span>
+                                    <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-line">
+                                        <span className="text-ink-muted">Baki, bayar online masa check-in</span>
                                         <span className="text-ink">RM{balanceAmount.toLocaleString('ms-MY')}</span>
                                     </div>
-                                    <div className="flex justify-between items-center pt-2 border-t border-dashed border-gray-200">
-                                        <span className="font-montserrat font-bold text-ink">Deposit perlu dibayar sekarang</span>
+                                    <div className="flex justify-between items-center pt-2 border-t border-dashed border-line">
+                                        <span className="font-montserrat font-bold text-ink">Bayar deposit sekarang</span>
                                         <span className="font-playfair font-bold text-3xl text-ink">RM{depositAmount.toLocaleString('ms-MY')}</span>
                                     </div>
                                 </div>
 
                                 {error && (
-                                    <div role="alert" className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm font-montserrat">{error}</div>
+                                    <div role="alert" className="bg-booked-soft border border-danger/30 text-danger px-4 py-3 rounded-lg text-sm font-montserrat">{error}</div>
                                 )}
 
                                 {/* Lock notice */}
@@ -839,10 +859,10 @@ export default function BookingPage() {
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
-                                        <p>Tarikh anda disimpan selama <strong>30 minit</strong> selepas pembayaran dimulakan.</p>
+                                        <p>Tarikh ni kami hold <strong>30 minit</strong> lepas tekan bayar.</p>
                                         <p>
-                                            Deposit RM{depositAmount} <strong>tidak akan dikembalikan</strong> jika tempahan dibatalkan.
-                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} dibayar secara dalam talian pada hari daftar masuk, sebelum kunci diserahkan.
+                                            Deposit RM{depositAmount} <strong>tak boleh refund</strong> kalau cancel.
+                                            Baki RM{balanceAmount.toLocaleString('ms-MY')} bayar online masa check-in, sebelum ambil kunci.
                                         </p>
                                     </div>
                                 </div>
@@ -855,9 +875,9 @@ export default function BookingPage() {
                                 type="button"
                                 onClick={() => setCurrentStep(2)}
                                 disabled={isSubmitting}
-                                className="px-6 py-3 rounded-lg font-montserrat font-semibold text-center text-ink bg-white border-2 border-gray-200 hover:border-brand transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                                className="px-6 py-3 rounded-lg font-montserrat font-semibold text-center text-ink bg-white border-2 border-line hover:border-brand transition-all duration-200 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                             >
-                                ← Kembali
+                                <span className="inline-flex items-center gap-2"><ArrowRightIcon className="h-5 w-5 rotate-180" /> Kembali</span>
                             </button>
                             <button
                                 type="button"
@@ -868,14 +888,14 @@ export default function BookingPage() {
                   px-8 py-3.5 rounded-lg font-montserrat font-bold tracking-wide text-center transition-all duration-200
                   focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
                   ${isSubmitting
-                                        ? 'bg-gray-400 cursor-not-allowed text-gray-600'
-                                        : 'bg-gradient-to-r from-ink to-brand text-white shadow-lg hover:shadow-xl motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 cursor-pointer'
+                                        ? 'bg-line cursor-not-allowed text-ink-muted'
+                                        : 'bg-gold text-ink hover:bg-gold-hover shadow-[0_8px_18px_-10px_rgba(134,96,28,0.8)] motion-safe:active:scale-[0.98] cursor-pointer'
                                     }
                 `}
                             >
                                 {isSubmitting ? (
                                     <span className="flex items-center justify-center">
-                                        <span className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2" aria-hidden="true"></span>
+                                        <span className="animate-spin rounded-full h-5 w-5 border-b-2 border-ink mr-2" aria-hidden="true"></span>
                                         Memproses…
                                     </span>
                                 ) : (

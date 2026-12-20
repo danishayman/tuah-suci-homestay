@@ -1,7 +1,6 @@
 import Image from "next/image";
-import Link from "next/link";
 
-type AttractionProps = {
+type Attraction = {
     title: string;
     description: string;
     distance: string;
@@ -10,52 +9,8 @@ type AttractionProps = {
     altText: string;
 };
 
-const Attraction = ({ title, description, distance, imagePath, linkUrl, altText }: AttractionProps) => {
-    return (
-        <div className="bg-white rounded-lg overflow-hidden shadow-md hover:shadow-lg transition-all duration-300">
-            {/* The cream fill shows while the photo loads or if it fails. */}
-            <div className="relative h-40 sm:h-48 w-full bg-cream">
-                {<Image
-                    src={imagePath}
-                    alt={altText}
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition-transform duration-500 ease-out-expo motion-safe:hover:scale-105"
-                />}
-            </div>
-
-            <div className="p-3 sm:p-4">
-                <div className="mb-1.5 sm:mb-2">
-                    <div className="flex justify-end mb-1">
-                        <span className="text-xs bg-cream text-ink px-2 py-1 rounded-full font-montserrat font-medium whitespace-nowrap">
-                            {distance}
-                        </span>
-                    </div>
-                    <h3 className="text-base sm:text-lg font-playfair font-semibold text-brand leading-tight text-balance">{title}</h3>
-                </div>
-                <p className="text-ink-muted text-xs sm:text-sm font-montserrat mb-3 sm:mb-4 text-pretty">{description}</p>
-
-                {linkUrl && (
-                    <Link
-                        href={linkUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-brand text-sm font-semibold hover:text-ink transition-colors duration-200 inline-flex items-center py-2.5 -my-1.5"
-                        aria-label={`Lihat ${title} di Maps`}
-                    >
-                        Lihat di Maps
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                            <path fillRule="evenodd" d="M10.293 5.293a1 1 0 011.414 0l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414-1.414L12.586 11H5a1 1 0 110-2h7.586l-2.293-2.293a1 1 0 010-1.414z" clipRule="evenodd" />
-                        </svg>
-                    </Link>
-                )}
-            </div>
-        </div>
-    );
-};
-
-export default function NearbyAttractions() {
-    const attractions = [
+// Drive times from the house, by car.
+const attractions: Attraction[] = [
         {
             title: "Muzium Padi",
             description: "Menghormati warisan padi Malaysia dengan pameran interaktif mengenai penanaman dan pemprosesan padi.",
@@ -128,34 +83,41 @@ export default function NearbyAttractions() {
             linkUrl: "https://maps.app.goo.gl/U9eDFwuWr8qg6ioW9",
             altText: "Aman Central Mall Alor Setar - pusat shopping moden dengan akses mudah dari homestay Kedah"
         }
-    
-        
     ];
 
+export default function NearbyAttractions() {
     return (
-        <section id="nearby" className="py-10 sm:py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-cream">
-            <div className="max-w-7xl mx-auto">
-                <div className="text-center mb-8 sm:mb-12">
-                    <h2 className="text-3xl sm:text-4xl md:text-6xl font-playfair font-bold text-ink mb-3 sm:mb-4">Kawasan Sekitar</h2>
-                    <p className="text-sm sm:text-base text-ink font-montserrat max-w-2xl mx-auto font-bold text-pretty">
-                        Jelajahi tempat menarik berhampiran Pokok Sena dan Alor Setar yang boleh dilawati semasa menginap di Tuah Suci Homestay.
-                    </p>
-                </div>
+        <section id="sekitar" aria-labelledby="sekitar-heading" className="scroll-mt-20 border-t border-line py-9">
+            <h2 id="sekitar-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Dekat dengan</h2>
+            <p className="mt-1 text-sm font-semibold text-ink-muted">Masa memandu dari rumah.</p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 md:gap-8">
-                    {attractions.map((attraction, index) => (
-                        <Attraction
-                            key={index}
-                            title={attraction.title}
-                            description={attraction.description}
-                            distance={attraction.distance}
-                            imagePath={attraction.imagePath}
-                            linkUrl={attraction.linkUrl}
-                            altText={attraction.altText}
-                        />
-                    ))}
-                </div>
-            </div>
+            <ul className="mt-4 divide-y divide-line">
+                {attractions.map((place) => (
+                    <li key={place.title} className="flex items-center gap-3.5 py-3.5">
+                        <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-wall">
+                            <Image src={place.imagePath} alt={place.altText} fill sizes="64px" className="object-cover" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <h3 className="text-[15px] font-bold leading-snug text-ink">{place.title}</h3>
+                            <p className="mt-0.5 line-clamp-2 text-[13px] sm:line-clamp-1 text-ink-muted">{place.description}</p>
+                            {place.linkUrl && (
+                                <a
+                                    href={place.linkUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-0.5 inline-block py-1 text-[13px] font-bold text-brand underline-offset-4 hover:underline"
+                                    aria-label={`Buka ${place.title} di Google Maps`}
+                                >
+                                    Buka di Maps
+                                </a>
+                            )}
+                        </div>
+                        <span className="shrink-0 rounded-full bg-wall px-2.5 py-1 text-[13px] font-extrabold tabular-nums text-brand-deep">
+                            {place.distance}
+                        </span>
+                    </li>
+                ))}
+            </ul>
         </section>
     );
-} 
+}

@@ -14,17 +14,17 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
     const buttonId = `${id}-question`;
     const panelId = `${id}-answer`;
     return (
-        <div className="border-b border-brand/20 last:border-b-0">
+        <div className="border-b border-line">
             <h3>
                 <button
                     type="button"
                     id={buttonId}
-                    className="w-full text-left py-4 px-2 flex justify-between items-center gap-4 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand"
+                    className="w-full text-left py-4 flex justify-between items-center gap-4 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     onClick={toggleOpen}
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                 >
-                    <span className="font-montserrat font-semibold text-ink text-base sm:text-lg">{question}</span>
+                    <span className="font-bold text-ink text-[15px] sm:text-base">{question}</span>
                     <svg
                         className={`w-5 h-5 shrink-0 text-brand transition-transform duration-300 ${isOpen ? 'transform rotate-180' : ''}`}
                         fill="none"
@@ -46,7 +46,7 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
                 className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out-expo motion-reduce:transition-opacity ${isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
             >
                 <div className="overflow-hidden">
-                    <p className="text-ink-muted font-montserrat text-sm sm:text-base pb-4 px-2 text-pretty">{answer}</p>
+                    <p className="text-ink-muted text-[15px] leading-relaxed pb-4 pr-8 text-pretty">{answer}</p>
                 </div>
             </div>
         </div>
@@ -56,37 +56,33 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
 export default function Faq() {
     const faqItems = [
         {
-            question: "Bilakah waktu daftar masuk dan daftar keluar?",
-            answer: "Daftar masuk pada jam 3.00 petang dan daftar keluar pada jam 12.00 tengah hari."
+            question: "Macam mana nak tempah?",
+            answer: "Tekan Tempah Sekarang, pilih tarikh, isi nama dan nombor telefon, lepas tu bayar deposit online. Siap, tarikh anda terus dikunci dan kami hantar pengesahan. Kalau tersangkut, WhatsApp je kami di +6017-524 0056.",
         },
         {
-            question: "Berapa jumlah bilik dan katil yang tersedia?",
-            answer: "Tuah Suci Homestay menawarkan 3 bilik tidur dengan kapasiti maksimum 12 orang. Terdapat 2 bilik mandi untuk keselesaan tetamu."
+            question: "Kena bayar penuh masa tempah ke?",
+            answer: "Tak payah. Bayar deposit je dulu: RM50 untuk 1 hingga 3 malam, tambah RM50 setiap malam lepas tu. Deposit tu ditolak dari jumlah, dan baki bayar online masa check-in sebelum ambil kunci.",
         },
         {
-            question: "Adakah tempat ini sesuai untuk keluarga dengan anak-anak?",
-            answer: "Ya, homestay kami sangat sesuai untuk keluarga. Kami menyediakan kawasan luas untuk anak-anak bermain, termasuk kawasan kolam renang untuk dewasa."
+            question: "Kalau cancel, deposit dapat balik tak?",
+            answer: "Deposit tak boleh refund. Kalau ada hal nak tukar tarikh, WhatsApp kami dulu dan kami cuba bantu.",
         },
         {
-            question: "Berapa kadar sewa untuk satu malam?",
-            answer: "Kadar sewa ialah RM350 semalam. Jumlah bayaran dikira secara automatik apabila anda memilih tarikh tempahan."
+            question: "Rumah ni sesuai untuk family dengan budak-budak?",
+            answer: "Sesuai sangat. Satu rumah untuk group anda je, ada kawasan luas untuk budak-budak main, dan kolam renang untuk dewasa dan budak-budak. Pastikan budak-budak sentiasa diawasi bila dekat kolam ya.",
         },
         {
-            question: "Adakah tetamu boleh menggunakan kolam renang?",
-            answer: "Ya, tetamu boleh menggunakan kolam renang yang terletak di kawasan homestay."
+            question: "Kolam renang tu share dengan orang lain ke?",
+            answer: "Tak. Kolam tu private, untuk tetamu yang tempah rumah je.",
         },
         {
-            question: "Apakah kemudahan yang disediakan dalam homestay?",
-            answer: "Homestay kami dilengkapi TV, penghawa dingin di semua bilik, dapur lengkap, tempat letak kereta dan ruang serta peralatan BBQ."
+            question: "Ada apa nak buat sekitar homestay?",
+            answer: "Lepak tepi sawah padi, berenang, BBQ malam-malam. Kalau nak keluar, Muzium Padi 15 minit, dan bandar Alor Setar (Menara Alor Setar, Pekan Rabu, Masjid Zahir) dalam 25 minit.",
         },
         {
-            question: "Adakah aktiviti yang boleh dilakukan di sekitar homestay?",
-            answer: "Terdapat pelbagai aktiviti di sekitar homestay termasuk lawatan ke sawah padi, aktiviti dalam kolam renang, aktiviti BBQ, serta lawatan ke tempat-tempat menarik berhampiran."
+            question: "Boleh buat majlis kecil di sini?",
+            answer: "Boleh untuk majlis kecil, asalkan jumlah orang yang bermalam tak lebih 12. WhatsApp kami dulu untuk bincang.",
         },
-        {
-            question: "Bagaimana saya boleh menempah homestay?",
-            answer: "Tempah terus di laman ini: pilih tarikh, isi maklumat anda dan bayar secara dalam talian. Jika anda perlukan bantuan, hubungi kami melalui WhatsApp di +6017-524 0056."
-        }
     ];
 
     const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -96,40 +92,24 @@ export default function Faq() {
     };
 
     return (
-        <section id="faq" className="py-16 px-4 sm:px-8 md:px-16 lg:px-24 bg-cream">
-            <div className="max-w-3xl mx-auto">
-                <div className="text-center mb-12">
-                    <h2 className="text-4xl md:text-6xl font-playfair font-bold text-ink mb-4">Soalan Lazim</h2>
-                    <p className="text-ink font-montserrat max-w-2xl mx-auto font-bold text-pretty">
-                        Jawapan kepada pertanyaan yang sering ditanya mengenai Tuah Suci Homestay.
-                    </p>
-                </div>
-
-                <div className="bg-white rounded-lg shadow-md overflow-hidden">
-                    {faqItems.map((item, index) => (
-                        <FaqItem
-                            key={index}
-                            id={`faq-${index}`}
-                            question={item.question}
-                            answer={item.answer}
-                            isOpen={openIndex === index}
-                            toggleOpen={() => toggleFaq(index)}
-                        />
-                    ))}
-                </div>
-
-                <div className="mt-8 text-center">
-                    <p className="text-ink-muted font-montserrat text-sm">
-                        Mempunyai pertanyaan lain? Hubungi kami di <br/>{' '}
-                        <a
-                            href="tel:+60175240056"
-                            className="text-brand font-semibold hover:text-ink transition-colors duration-200"
-                        >
-                            +6017-524 0056
-                        </a>
-                    </p>
-                </div>
+        <section id="soalan" aria-labelledby="soalan-heading" className="scroll-mt-20 border-t border-line py-9">
+            <h2 id="soalan-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Soalan lazim</h2>
+            <div className="mt-3">
+                {faqItems.map((item, index) => (
+                    <FaqItem
+                        key={index}
+                        id={`faq-${index}`}
+                        question={item.question}
+                        answer={item.answer}
+                        isOpen={openIndex === index}
+                        toggleOpen={() => toggleFaq(index)}
+                    />
+                ))}
             </div>
+            <p className="mt-5 text-sm text-ink-muted">
+                Ada soalan lain? Call atau WhatsApp kami di{' '}
+                <a href="tel:+60175240056" className="font-bold text-brand underline-offset-4 hover:underline">+6017-524 0056</a>.
+            </p>
         </section>
     );
-} 
+}

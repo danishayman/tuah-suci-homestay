@@ -1,0 +1,516 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T03:53:47.106Z",
+  "title": "Design System: Tuah Suci Homestay",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "House Trim Ink",
+        "canonical": "#22292E",
+        "tonalRamp": [
+          "#0A0C0E",
+          "#111517",
+          "#181D20",
+          "#1E2428",
+          "#4E5458",
+          "#85898C",
+          "#BDBFC0",
+          "#E9EAEA"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Trim Muted",
+        "canonical": "#55626A",
+        "tonalRamp": [
+          "#1A1D20",
+          "#2B3135",
+          "#3C454A",
+          "#4B565D",
+          "#778188",
+          "#A2A9AD",
+          "#CCD0D2",
+          "#EEEFF0"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Trim Faint",
+        "canonical": "#646F76",
+        "tonalRamp": [
+          "#1E2123",
+          "#32383B",
+          "#464E53",
+          "#586268",
+          "#838C91",
+          "#AAB0B4",
+          "#D1D4D6",
+          "#F0F1F1"
+        ]
+      },
+      "brand": {
+        "role": "primary",
+        "displayName": "Wall Teal",
+        "canonical": "#2F6F80",
+        "tonalRamp": [
+          "#0E2126",
+          "#183840",
+          "#214E5A",
+          "#296271",
+          "#598C99",
+          "#8DB0B9",
+          "#C1D4D9",
+          "#EAF1F2"
+        ]
+      },
+      "brand-deep": {
+        "role": "primary",
+        "displayName": "Deep Wall Teal",
+        "canonical": "#24586A",
+        "tonalRamp": [
+          "#0B1A20",
+          "#122C35",
+          "#193E4A",
+          "#204D5D",
+          "#507988",
+          "#87A3AD",
+          "#BDCDD2",
+          "#E9EEF0"
+        ]
+      },
+      "gold": {
+        "role": "secondary",
+        "displayName": "Booking Gold",
+        "canonical": "#DDA853",
+        "tonalRamp": [
+          "#423219",
+          "#6F542A",
+          "#9B763A",
+          "#C29449",
+          "#E4B975",
+          "#ECCFA0",
+          "#F5E5CB",
+          "#FCF6EE"
+        ],
+        "usage": "Booking action only; text on it is ink."
+      },
+      "gold-hover": {
+        "role": "secondary",
+        "displayName": "Gold Pressed",
+        "canonical": "#C9953F",
+        "tonalRamp": [
+          "#3C2D13",
+          "#654B20",
+          "#8D682C",
+          "#B18337",
+          "#D4AA65",
+          "#E1C595",
+          "#EFDFC5",
+          "#FAF4EC"
+        ]
+      },
+      "wall": {
+        "role": "neutral",
+        "displayName": "Wall Tint",
+        "canonical": "#E6F1F4",
+        "tonalRamp": [
+          "#454849",
+          "#73797A",
+          "#A1A9AB",
+          "#CAD4D7",
+          "#EBF4F6",
+          "#F1F7F9",
+          "#F8FBFC",
+          "#FDFEFE"
+        ]
+      },
+      "cream": {
+        "role": "neutral",
+        "displayName": "Pale Wall",
+        "canonical": "#F2F7F8",
+        "tonalRamp": [
+          "#494A4A",
+          "#797C7C",
+          "#A9ADAE",
+          "#D5D9DA",
+          "#F5F9F9",
+          "#F8FBFB",
+          "#FBFDFD",
+          "#FEFEFE"
+        ],
+        "usage": "Page ground of /booking and /booking/status only (intentional exception); inset panels."
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D7E4E8",
+        "tonalRamp": [
+          "#414446",
+          "#6C7274",
+          "#97A0A2",
+          "#BDC9CC",
+          "#DFE9ED",
+          "#E9F0F2",
+          "#F3F7F8",
+          "#FBFCFD"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field Grey",
+        "canonical": "#7F909B",
+        "tonalRamp": [
+          "#262B2F",
+          "#40484E",
+          "#59656D",
+          "#707F88",
+          "#99A6AF",
+          "#B9C2C8",
+          "#D9DEE1",
+          "#F2F4F5"
+        ]
+      },
+      "on-dark-muted": {
+        "role": "neutral",
+        "displayName": "On-Ink Muted",
+        "canonical": "#C7D3D8",
+        "tonalRamp": [
+          "#3C3F41",
+          "#646A6C",
+          "#8B9497",
+          "#AFBABE",
+          "#D2DCE0",
+          "#E0E7EA",
+          "#EEF2F3",
+          "#F9FBFB"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Page White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#4D4D4D",
+          "#808080",
+          "#B3B3B3",
+          "#E0E0E0",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF"
+        ]
+      },
+      "night-booked": {
+        "role": "neutral",
+        "displayName": "Booked Grey",
+        "canonical": "#E9EDEF",
+        "tonalRamp": [
+          "#464748",
+          "#757778",
+          "#A3A6A7",
+          "#CDD1D2",
+          "#EDF1F2",
+          "#F3F5F6",
+          "#F8FAFA",
+          "#FDFDFD"
+        ]
+      },
+      "booked": {
+        "role": "status",
+        "displayName": "Booked Red",
+        "canonical": "#9B2C2C",
+        "tonalRamp": [
+          "#2F0D0D",
+          "#4E1616",
+          "#6D1F1F",
+          "#882727",
+          "#AF5656",
+          "#C88B8B",
+          "#E1C0C0",
+          "#F5EAEA"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "#2D6A4F",
+        "tonalRamp": [
+          "#0E2018",
+          "#173528",
+          "#204A37",
+          "#285D46",
+          "#578872",
+          "#8CAD9E",
+          "#C0D2CA",
+          "#EAF0ED"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "#8C5A0F",
+        "tonalRamp": [
+          "#2A1B05",
+          "#462D08",
+          "#623F0B",
+          "#7B4F0D",
+          "#A37B3F",
+          "#C0A47B",
+          "#DDCEB7",
+          "#F4EFE7"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "#9E3A33",
+        "tonalRamp": [
+          "#2F110F",
+          "#4F1D1A",
+          "#6F2924",
+          "#8B332D",
+          "#B1615C",
+          "#CA938F",
+          "#E2C4C2",
+          "#F5EBEB"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Listing H1, closing call, booking step H1s; 28px phones to 36px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headings, 24px to 28px."
+      },
+      "price": {
+        "displayName": "Price",
+        "purpose": "Nightly price and totals; 18px in the bottom bar."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headings; FAQ questions at 700."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text, 15 to 15.5px, max about 62ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, meta, legends, nav at 12 to 14px."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Gold booking button text."
+      }
+    },
+    "shadows": [
+      {
+        "name": "booking-lift",
+        "value": "0 14px 40px -24px rgba(34,41,46,0.45)",
+        "purpose": "Homepage booking box."
+      },
+      {
+        "name": "task-card",
+        "value": "0 14px 40px -28px rgba(34,41,46,0.5)",
+        "purpose": "/booking step cards."
+      },
+      {
+        "name": "status-card",
+        "value": "0 18px 50px -30px rgba(34,41,46,0.55)",
+        "purpose": "/booking/status card."
+      },
+      {
+        "name": "gold-glow",
+        "value": "0 8px 18px -10px rgba(134,96,28,0.8)",
+        "purpose": "Under the gold button in the booking box and steps."
+      },
+      {
+        "name": "bottom-bar",
+        "value": "0 -10px 30px -20px rgba(34,41,46,0.5)",
+        "purpose": "Fixed phone booking bar."
+      },
+      {
+        "name": "photo-button",
+        "value": "0 4px 14px -6px rgba(0,0,0,0.45)",
+        "purpose": "'Tengok semua gambar' over the cover photo."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Arrivals: image hover scale (700ms), FAQ reveal (300ms), fadeIn (320ms)."
+      },
+      {
+        "name": "ease-in-quart",
+        "value": "cubic-bezier(0.5, 0, 0.75, 0)",
+        "purpose": "Exits, faster than entrances."
+      },
+      {
+        "name": "image-hover",
+        "value": "transform scale(1.03-1.04) 700ms ease-out-expo, motion-safe only",
+        "purpose": "The one image hover."
+      },
+      {
+        "name": "faq-reveal",
+        "value": "grid-template-rows 0fr->1fr + opacity, 300ms ease-out-expo; reduced motion: opacity only",
+        "purpose": "FAQ answers."
+      },
+      {
+        "name": "color-transition",
+        "value": "150-300ms",
+        "purpose": "Hover and state colour changes."
+      },
+      {
+        "name": "fade-in",
+        "value": "fadeIn 320ms ease-out-expo; reduced motion: fadeOnly 200ms",
+        "purpose": "Booking step change and status arrival."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Book Button (gold)",
+      "kind": "button",
+      "refersTo": "button-book",
+      "description": "The only gold element: Tempah Sekarang, Seterusnya, pay deposit or balance.",
+      "html": "<a class=\"ds-btn-book\" href=\"#\">Tempah Sekarang <svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14M13 6l6 6-6 6\"/></svg></a>",
+      "css": ".ds-btn-book{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--color-gold);color:var(--color-ink);font-family:\"Montserrat\", Arial, sans-serif;font-weight:800;font-size:17px;padding:16px 24px;border-radius:12px;text-decoration:none;box-shadow:0 8px 18px -10px rgba(134,96,28,0.8);transition:background-color 150ms,transform 150ms}.ds-btn-book:hover{background:var(--color-gold-hover)}.ds-btn-book:focus-visible{outline:2px solid var(--color-ink);outline-offset:2px}@media (prefers-reduced-motion:no-preference){.ds-btn-book:active{transform:scale(0.98)}}"
+    },
+    {
+      "name": "Outline Button (WhatsApp backup)",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action in brand blue-teal; WhatsApp is never green.",
+      "html": "<a class=\"ds-btn-outline\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M.057 24l1.687-6.163A11.867 11.867 0 0 1 .157 11.891C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24z\"/></svg> Tanya dulu</a>",
+      "css": ".ds-btn-outline{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:var(--color-brand);border:1.5px solid var(--color-brand);font-family:\"Montserrat\", Arial, sans-serif;font-weight:700;font-size:15px;padding:16px 24px;border-radius:12px;text-decoration:none;transition:background-color 150ms,color 150ms}.ds-btn-outline:hover{background:var(--color-brand);color:#fff}.ds-btn-outline:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}"
+    },
+    {
+      "name": "Fact Chip",
+      "kind": "chip",
+      "refersTo": "chip-fact",
+      "description": "Wall-tint pill with a brand stroke icon for house facts.",
+      "html": "<span class=\"ds-chip\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.8-4-5.6\"/></svg>Max 12 orang</span>",
+      "css": ".ds-chip{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:inline-flex;align-items:center;gap:6px;background:var(--color-wall);color:var(--color-ink);font-family:\"Montserrat\", Arial, sans-serif;font-weight:700;font-size:13px;padding:6px 12px;border-radius:9999px}.ds-chip svg{color:var(--color-brand)}"
+    },
+    {
+      "name": "Night Strip",
+      "kind": "custom",
+      "refersTo": "night-free",
+      "description": "Shared night language: free, booked (strikethrough), chosen (brand fill), today (ink dot).",
+      "html": "<ul class=\"ds-nights\"><li><button class=\"ds-night is-today\"><span>Isn</span><b>14</b></button></li><li><button class=\"ds-night is-booked\" disabled><span>Sel</span><b>15</b></button></li><li><button class=\"ds-night is-chosen\"><span>Rab</span><b>16</b></button></li><li><button class=\"ds-night is-chosen\"><span>Kha</span><b>17</b></button></li><li><button class=\"ds-night\"><span>Jum</span><b>18</b></button></li></ul>",
+      "css": ".ds-nights{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:grid;grid-template-columns:repeat(5,52px);gap:6px;list-style:none;margin:0;padding:0;font-family:\"Montserrat\", Arial, sans-serif}.ds-night{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;padding:6px 0;line-height:1.2;border-radius:8px;border:1.5px solid var(--color-line);background:#fff;color:var(--color-ink);cursor:pointer;transition:border-color 150ms,background-color 150ms;font-variant-numeric:tabular-nums}.ds-night span{font-size:10px;font-weight:700;text-transform:uppercase;color:var(--color-ink-muted)}.ds-night b{font-size:16px;font-weight:800}.ds-night:hover{border-color:var(--color-brand)}.ds-night:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}.ds-night.is-booked{background:#E9EDEF;border-color:transparent;color:var(--color-ink-faint);cursor:not-allowed}.ds-night.is-booked span{color:inherit}.ds-night.is-booked b{text-decoration:line-through}.ds-night.is-chosen{background:var(--color-brand);border-color:var(--color-brand);color:#fff}.ds-night.is-chosen span{color:rgba(255,255,255,.85)}.ds-night.is-today::after{content:\"\";position:absolute;bottom:3px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--color-ink)}"
+    },
+    {
+      "name": "Booking Card",
+      "kind": "card",
+      "refersTo": "card-booking",
+      "description": "The lifted booking box: price in Playfair, hairline border, soft ink shadow.",
+      "html": "<section class=\"ds-card\"><p class=\"ds-card-price\"><b>RM350</b> / malam · satu rumah</p><h3 class=\"ds-card-title\">Check tarikh kosong</h3><p class=\"ds-card-note\">Bayar deposit RM50 je hari ni untuk lock tarikh.</p></section>",
+      "css": ".ds-card{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;max-width:340px;background:#fff;border:1px solid var(--color-line);border-radius:16px;padding:20px;box-shadow:0 14px 40px -24px rgba(34,41,46,0.45);font-family:\"Montserrat\", Arial, sans-serif}.ds-card-price{margin:0;font-size:14px;font-weight:600;color:var(--color-ink-muted)}.ds-card-price b{font-family:\"Playfair Display\", Georgia, serif;font-size:26px;font-weight:800;color:var(--color-ink)}.ds-card-title{margin:12px 0 0;font-size:16px;font-weight:800;color:var(--color-ink)}.ds-card-note{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--color-line);font-size:12px;font-weight:600;color:var(--color-ink-muted)}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Booking form input: 2px field-grey border, brand focus ring.",
+      "html": "<label class=\"ds-field\"><span>Nama Penuh</span><input type=\"text\" placeholder=\"Nama seperti dalam IC\"></label>",
+      "css": ".ds-field{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:block;font-family:\"Montserrat\", Arial, sans-serif;max-width:320px}.ds-field span{display:block;margin-bottom:6px;font-size:14px;font-weight:600;color:var(--color-ink)}.ds-field input{width:100%;padding:12px 16px;border:2px solid var(--color-field);border-radius:8px;font:inherit;color:var(--color-ink);background:#fff;outline:none;transition:border-color 150ms,box-shadow 150ms}.ds-field input:focus{border-color:var(--color-brand);box-shadow:0 0 0 2px rgba(47,111,128,0.2)}"
+    },
+    {
+      "name": "Site Header",
+      "kind": "nav",
+      "refersTo": "link-whatsapp",
+      "description": "Sticky white header: Playfair name in brand, muted section links, brand WhatsApp pill, gold Tempah.",
+      "html": "<header class=\"ds-header\"><a class=\"ds-logo\" href=\"#\">Tuah Suci Homestay</a><nav><a href=\"#\">Kemudahan</a><a href=\"#\">Lokasi</a></nav><a class=\"ds-wa\" href=\"#\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M.057 24l1.687-6.163A11.867 11.867 0 0 1 .157 11.891C.16 5.335 5.495 0 12.05 0a11.82 11.82 0 0 1 8.413 3.488 11.82 11.82 0 0 1 3.48 8.414c-.003 6.557-5.338 11.892-11.893 11.892a11.9 11.9 0 0 1-5.688-1.448L.057 24z\"/></svg> WhatsApp</a><a class=\"ds-tempah\" href=\"#\">Tempah Sekarang</a></header>",
+      "css": ".ds-header{--color-ink:#22292E;--color-ink-muted:#55626A;--color-ink-faint:#646F76;--color-brand:#2F6F80;--color-brand-deep:#24586A;--color-gold:#DDA853;--color-gold-hover:#C9953F;--color-wall:#E6F1F4;--color-cream:#F2F7F8;--color-line:#D7E4E8;--color-field:#7F909B;display:flex;align-items:center;gap:20px;height:64px;padding:0 24px;background:rgba(255,255,255,.95);border-bottom:1px solid var(--color-line);font-family:\"Montserrat\", Arial, sans-serif}.ds-logo{font-family:\"Playfair Display\", Georgia, serif;font-size:22px;font-weight:800;color:var(--color-brand);text-decoration:none;margin-right:auto}.ds-header nav{display:flex;gap:28px}.ds-header nav a{font-size:14px;font-weight:600;color:var(--color-ink-muted);text-decoration:none;transition:color 150ms}.ds-header nav a:hover{color:var(--color-brand)}.ds-wa{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:9999px;font-size:14px;font-weight:700;color:var(--color-brand);text-decoration:none;transition:background-color 150ms}.ds-wa:hover{background:var(--color-wall)}.ds-tempah{padding:10px 16px;border-radius:8px;background:var(--color-gold);color:var(--color-ink);font-size:14px;font-weight:700;text-decoration:none}.ds-tempah:hover{background:var(--color-gold-hover)}.ds-header a:focus-visible{outline:2px solid var(--color-brand);outline-offset:2px}"
+    },
+    {
+      "name": "Porch Tiles",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "10px black-and-white checker strip; only at joins (under mosaic, top of footer, under booking header, under status card header).",
+      "html": "<div class=\"ds-porch\"></div>",
+      "css": ".ds-porch{height:10px;width:100%;background:repeating-conic-gradient(#22292E 0 25%,#ffffff 0 50%) 0 0/10px 10px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The House in Its Own Colours",
+    "overview": "The site is a holiday-rental listing that guests already know how to read: photo mosaic on top, facts and booking box beside each other, then the details in order. What makes it this house rather than any listing is the palette and one material. Ink is the dark grey of the house trim, brand is the blue-teal of the walls, the pale wall tint fills chips, and the black-and-white checker strip comes from the porch tiles. Gold is kept for one thing: the booking action.\n\nDensity is calm and phone-first. Content sits on a white ground, separated by hairlines rather than boxes; the only lifted surfaces are the booking box, the task cards on `/booking`, and the fixed bottom bar on phones. Playfair Display carries the name, headings and prices; Montserrat carries everything else. The full-screen hero photo with a dark overlay and a centred serif title is rejected.\n\nCopy is santai Malay with an English mix (\"Check tarikh kosong\", \"Deposit RM50 je\"). The proof is real photos, the real price and live free nights. There are no reviews or ratings, so none may be shown, and no wifi claim is made.",
+    "keyCharacteristics": [
+      "White ground, ink text, blue-teal brand, one gold action.",
+      "Checker strip at joins; hairline `border-t` between content sections.",
+      "Shared night language between the homepage strip and the booking calendar.",
+      "Soft, ink-tinted offset shadows on the few lifted surfaces; everything else flat.",
+      "8 to 16px radii, full pills for chips."
+    ],
+    "rules": [
+      {
+        "name": "The One Gold Rule",
+        "body": "Gold fills only the booking action: Tempah Sekarang (header, booking box, bottom bar, closing call), Seterusnya on `/booking`, and the pay-deposit and pay-balance buttons on `/booking/status`. Nothing else is gold, the footer included.",
+        "section": "colors"
+      },
+      {
+        "name": "The Backup Is Blue Rule",
+        "body": "WhatsApp is the backup channel and is drawn in brand blue-teal (text link, outline button, or a brand-filled button on status pages), never in WhatsApp green.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Front, Pale Task Rule",
+        "body": "The homepage ground is white. `/booking` and `/booking/status` deliberately use Pale Wall as their page ground so white step cards separate from it. This is an intentional exception, not drift.",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Speaks for the House Rule",
+        "body": "Playfair is used for the name, headings, and money. Labels, buttons, and running text stay in Montserrat.",
+        "section": "typography"
+      },
+      {
+        "name": "The Checker Marks Joins Rule",
+        "body": "The porch-tile strip (10px black-and-white checker) appears only at joins: under the photo mosaic, on top of the footer, under the `/booking` header, and under the status card header. Content sections are separated by a hairline, never the strip.",
+        "section": "layout"
+      },
+      {
+        "name": "The Lift Means Action Rule",
+        "body": "Only surfaces that take a booking step get a shadow. Content sections stay flat on white.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep gold for the booking action only, with ink text on it.",
+      "**Do** draw WhatsApp in brand blue-teal as the smaller, secondary choice beside the gold action.",
+      "**Do** use white as the homepage ground and Pale Wall (cream) as the ground of `/booking` and `/booking/status`.",
+      "**Do** separate content sections with a hairline `border-t` and 36px padding; use the checker strip only at the four joins.",
+      "**Do** reuse the night language (free, booked, chosen, today) wherever dates are shown.",
+      "**Do** write santai Malay with an English mix, and show only real photos, the real price and live free nights.",
+      "**Do** gate any travel or scale animation behind motion-safe and add its reduced-motion fallback in `globals.css`."
+    ],
+    "donts": [
+      "**Don't** make anything else gold: no gold links, borders, dividers, icons, or footer accents.",
+      "**Don't** use WhatsApp green (#25D366 or any green fill) for the WhatsApp channel.",
+      "**Don't** put a full-screen hero photo with a dark overlay and centred serif title on the homepage.",
+      "**Don't** show reviews, ratings, stars, or testimonials, and don't claim wifi.",
+      "**Don't** use the checker strip as a section divider between content blocks.",
+      "**Don't** put white text on gold (2.1:1).",
+      "**Don't** add shadows to content sections; lift only booking surfaces."
+    ]
+  }
+}

@@ -1,6 +1,21 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Montserrat, Playfair_Display } from "next/font/google";
 import StructuredData from "./components/StructuredData";
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  variable: "--font-montserrat",
+  display: "swap",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
+  weight: ["600", "700", "800"],
+});
 
 export const metadata: Metadata = {
   title: "Tuah Suci Homestay Kedah - Homestay Terbaik di Pokok Sena",
@@ -59,14 +74,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ms" className="motion-safe:scroll-smooth">
+    <html lang="ms" className={`${montserrat.variable} ${playfair.variable} motion-safe:scroll-smooth`}>
       <head>
         <meta name="apple-mobile-web-app-title" content="Homestay" />
-        <meta name="theme-color" content="#27548A" />
-        <meta name="msapplication-TileColor" content="#27548A" />
+        <meta name="theme-color" content="#2F6F80" />
+        <meta name="msapplication-TileColor" content="#2F6F80" />
         <StructuredData type="homepage" />
       </head>
-      <body className="antialiased" suppressHydrationWarning={true}>
+      <body className="font-sans antialiased" suppressHydrationWarning={true}>
         {children}
       </body>
     </html>

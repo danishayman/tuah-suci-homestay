@@ -1,33 +1,34 @@
 @import "tailwindcss";
 
 /*
- * Colour roles. Every text/surface pair below is checked against WCAG AA:
- *   ink on cream 10.2:1 · ink-muted on white 6.4:1, on cream 5.5:1 · ink-faint on white 4.9:1 · field on white 3.3:1
- *   gold-ink on cream 4.9:1 · ink on gold 5.5:1 (never white on gold: 2.1:1)
- *   white on success/warning/danger ≥ 5.9:1 · avail on avail-soft 5.9:1 · booked on booked-soft 6.6:1
- *   on-dark-muted on brand 5.2:1
- * The site is light-only: every section is a cream or white surface, so a dark
- * theme would need its own design rather than a darker page behind them.
+ * Colour roles, taken from the house itself: dark grey trim (ink), blue-teal
+ * walls (brand, wall), white columns (page), and one gold kept for the booking action.
+ * Every text/surface pair below is checked against WCAG AA:
+ *   ink on white 14.7:1, on wall 12.8:1 · ink-muted on white 6.3:1, on wall 5.5:1 · ink-faint on white 5.0:1
+ *   brand on white 5.7:1, on wall 4.9:1 · white on brand 5.7:1 · white on brand-deep 7.8:1
+ *   ink on gold 6.9:1 (never white on gold: 2.1:1) · field on white 3.3:1
+ *   white on success/warning/danger >= 5.9:1 · booked on booked-soft 6.6:1
+ *   on-dark-muted on ink 11:1
+ * The site is light-only: a dark theme would need its own design.
  */
 @theme {
-  --color-ink: #183B4E;          /* primary text, deep surfaces */
-  --color-ink-muted: #4D6270;    /* secondary text, labels */
-  --color-ink-faint: #637380;    /* past dates, tertiary text */
-  --color-brand: #27548A;        /* links, focus, selection */
-  --color-gold: #DDA853;         /* accent fill; text on it is ink */
+  --color-ink: #22292E;          /* primary text, deep surfaces (the house trim) */
+  --color-ink-muted: #55626A;    /* secondary text, labels */
+  --color-ink-faint: #646F76;    /* past dates, tertiary text */
+  --color-brand: #2F6F80;        /* links, focus, selection (the house walls) */
+  --color-brand-deep: #24586A;   /* brand hover and pressed */
+  --color-gold: #DDA853;         /* the booking action only; text on it is ink */
   --color-gold-hover: #C9953F;
-  --color-gold-ink: #86601C;     /* gold when it has to be readable text */
-  --color-cream: #F5EEDC;        /* page canvas */
+  --color-wall: #E6F1F4;         /* chips, soft fills */
+  --color-cream: #F2F7F8;        /* quiet page canvas (booking pages) */
+  --color-line: #D7E4E8;         /* hairlines and card borders */
   --color-field: #7F909B;        /* input borders, 3.3:1 on white */
-  --color-on-dark-muted: #C9D6E6;/* secondary text and inactive marks on ink/brand */
+  --color-on-dark-muted: #C7D3D8;/* secondary text on ink */
   --color-success: #2D6A4F;
   --color-warning: #8C5A0F;
   --color-danger: #9E3A33;
-  --color-avail: #1D6A45;
-  --color-avail-soft: #E8F5EC;
   --color-booked: #9B2C2C;
   --color-booked-soft: #FDECEA;
-  --color-whatsapp: #1D6E44;     /* WhatsApp green dark enough for white text (6.2:1) */
 
   /* Motion: confident deceleration for arrivals; exits run faster than entrances. */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -45,8 +46,8 @@ body {
 }
 
 ::selection {
-  background: var(--color-gold);
-  color: var(--color-ink);
+  background: var(--color-brand);
+  color: #ffffff;
 }
 
 /* Font utility classes */
@@ -58,9 +59,20 @@ body {
   font-family: var(--font-montserrat), 'Arial', sans-serif;
 }
 
-/* Text shadow for better readability on image backgrounds */
-.text-shadow {
-  text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
+/* The porch tiles: a black-and-white checker strip that marks where the photos end. */
+.porch-tiles {
+  height: 10px;
+  background: repeating-conic-gradient(var(--color-ink) 0 25%, #ffffff 0 50%) 0 0 / 10px 10px;
+}
+
+/* Browser surfaces carry the palette too. */
+:focus-visible {
+  outline-color: var(--color-brand);
+}
+html {
+  accent-color: var(--color-brand);
+  scrollbar-color: #B9CAD0 transparent;
+  scroll-padding-top: 72px;
 }
 
 /* Buttons only: headings stay selectable so guests can copy names and addresses. */
@@ -90,10 +102,6 @@ body {
     animation: nudge 1.6s ease-in-out 1.2s 3;
   }
 
-  /* One ripple when the WhatsApp button first appears, then still. */
-  .animate-ripple {
-    animation: ripple 1.4s var(--ease-out-expo) 1s 2 both;
-  }
 }
 
 @keyframes fadeIn {
@@ -117,18 +125,13 @@ body {
   45% { transform: translateY(6px); }
 }
 
-@keyframes ripple {
-  from { transform: scale(1); opacity: 0.55; }
-  to { transform: scale(1.6); opacity: 0; }
-}
 
 /* Reduced motion: no travel, no loops. State changes still fade so they stay legible. */
 @media (prefers-reduced-motion: reduce) {
   .animate-fadeIn {
     animation: fadeOnly 200ms ease-out;
   }
-  .animate-nudge,
-  .animate-ripple {
+  .animate-nudge {
     animation: none;
   }
 }

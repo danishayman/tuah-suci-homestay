@@ -42,11 +42,6 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
       },
       {
         "@type": "LocationFeatureSpecification",
-        "name": "WiFi",
-        "value": true
-      },
-      {
-        "@type": "LocationFeatureSpecification",
         "name": "Air Conditioning",
         "value": true
       },
@@ -67,7 +62,7 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
     "checkinTime": "15:00",
     "checkoutTime": "12:00",
     "image": [
-      "https://tuahsuci.vercel.app/hero-image.webp",
+      "https://tuahsuci.vercel.app/hero-image.jpg",
       "https://tuahsuci.vercel.app/gallery/image1.jpg",
       "https://tuahsuci.vercel.app/gallery/image2.jpg",
       "https://tuahsuci.vercel.app/facilities/kolam.jpg"
@@ -85,10 +80,6 @@ export default function StructuredData({ type = 'homepage' }: StructuredDataProp
         "longitude": "100.45532039999999"
       },
       "geoRadius": "50000"
-    },
-    "starRating": {
-      "@type": "Rating",
-      "ratingValue": "5"
     }
   };
 

@@ -1,65 +1,50 @@
-import { Montserrat, Playfair_Display } from 'next/font/google';
-import Gallery from "./components/Gallery";
-import Hero from "./components/Hero";
+import { Analytics } from "@vercel/analytics/next";
+import SiteHeader from "./components/SiteHeader";
+import PhotoMosaic from "./components/PhotoMosaic";
+import Overview, { About } from "./components/Overview";
+import BookingBox from "./components/BookingBox";
 import Facilities from "./components/Facilities";
+import StayInfo from "./components/StayInfo";
 import Location from "./components/Location";
 import NearbyAttractions from "./components/NearbyAttractions";
 import Faq from "./components/Faq";
-import Footer from "./components/Footer";
-import WhatsAppButton from "./components/WhatsAppButton";
-import AvailabilityCalendar from "./components/AvailabilityCalendar";
-import { Analytics } from "@vercel/analytics/next"
-
-// Font configuration
-const montserrat = Montserrat({ 
-  subsets: ['latin'],
-  variable: '--font-montserrat',
-  display: 'swap',
-  weight: ['300', '400', '500', '600', '700'],
-});
-
-const playfair = Playfair_Display({ 
-  subsets: ['latin'],
-  variable: '--font-playfair',
-  display: 'swap',
-  weight: ['400', '500', '600', '700'],
-});
+import Footer, { ClosingCall } from "./components/Footer";
+import MobileBookingBar from "./components/MobileBookingBar";
 
 export default function Home() {
-  return (
-    <div className={`${montserrat.variable} ${playfair.variable} font-sans`}>
-      <main>
-      {/* Hero Section */}
-      <Hero />
+    return (
+        <>
+            <SiteHeader />
+            <main>
+                <PhotoMosaic />
 
-      {/* Analytics Component */}
-      <Analytics />
+                {/* Phones: details, then the booking box, then the rest. Desktop: the box sits sticky beside everything. */}
+                <div className="mx-auto grid max-w-6xl gap-x-14 px-4 pb-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-14">
+                    <div className="lg:col-start-1">
+                        <Overview />
+                    </div>
+                    <aside className="mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-8" aria-label="Tempahan">
+                        <div className="lg:sticky lg:top-24">
+                            <BookingBox />
+                        </div>
+                    </aside>
+                    <div className="mt-8 lg:col-start-1 lg:mt-5">
+                        <div className="pb-9">
+                            <About />
+                        </div>
+                        <Facilities />
+                        <StayInfo />
+                        <Location />
+                        <NearbyAttractions />
+                        <Faq />
+                    </div>
+                </div>
 
-      {/* Gallery Section */}
-      <Gallery />
-
-      {/* Facilities Section */}
-      <Facilities />
-
-      {/* Location Section */}
-      <Location />
-
-      {/* Nearby Attractions Section */}
-      <NearbyAttractions />
-      
-      {/* Availability Calendar Section */}
-      <AvailabilityCalendar />
-
-      {/* FAQ Section */}
-      <Faq />
-      </main>
-
-      {/* Footer */}
-      <Footer />
-
-      {/* WhatsApp Floating Button */}
-      <WhatsAppButton />
-    </div>
-  );
+                <ClosingCall />
+            </main>
+            <Footer />
+            <MobileBookingBar />
+            <Analytics />
+        </>
+    );
 }
-
