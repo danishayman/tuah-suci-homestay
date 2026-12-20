@@ -73,3 +73,7 @@ export async function createPurchase(params: {
 export async function getPurchase(purchaseId: string): Promise<ChipPurchase> {
     return chipFetch(`/purchases/${encodeURIComponent(purchaseId)}/`);
 }
+
+export async function cancelPurchase(id: string) {
+    return chipFetch('/purchases/' + encodeURIComponent(id) + '/cancel/', { method: 'POST' });
+}

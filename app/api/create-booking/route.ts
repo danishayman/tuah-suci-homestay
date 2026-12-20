@@ -1,14 +1,15 @@
-import { NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
+import { HOLD_COOKIE, HOLD_MINUTES } from '@/app/lib/hold';
+import { after, NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { createPurchase } from '@/app/lib/chip';
-import { isBlockedInCalendar } from '@/app/lib/calendar';
+import { addHoldEvent, isBlockedInCalendar } from '@/app/lib/calendar';
 import {
     chipCallbackUrl,
     depositFor,
     findActiveBookings,
     releaseStaleHolds,
     statusUrl,
-    HOLD_MINUTES,
     MAX_NIGHTS,
     PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
@@ -85,10 +86,13 @@ export async function POST(request: Request) {
         }
 
         const db = getSupabase();
-        const holdExpiresAt = new Date(Date.now() + HOLD_MINUTES * 60 * 1000);
+        const holdExpiresAt = new Date((Math.floor(Date.now() / 1000) + HOLD_MINUTES * 60) * 1000);
+        const ip = process.env.VERCEL ? request.headers.get('x-vercel-forwarded-for')?.split(',')[0].trim() : null;
+        const source = ip ? createHash('sha256').update(ip).digest('hex') : null;
         const { data, error: insertError } = await db
             .from('bookings')
             .insert({
+                ...(source ? { hold_source: source } : {}),
                 guest_name: guestName,
                 guest_phone: guestPhone,
                 guest_email: guestEmail,
@@ -107,6 +111,12 @@ export async function POST(request: Request) {
             .single();
 
         if (insertError) {
+            if (insertError.code === 'P1501') {
+                return fail('Anda masih ada tempahan sementara. Sambung bayaran atau tunggu sehingga tempoh tamat.', 429);
+            }
+            if (insertError.code === 'P1502') {
+                return fail('Terlalu banyak percubaan tempahan. Cuba lagi kemudian atau hubungi kami melalui WhatsApp.', 429);
+            }
             // 23P01: the database constraint caught a simultaneous booking for the same dates.
             if (insertError.code === '23P01') return fail(TAKEN_MESSAGE, 409);
             console.error('Error inserting booking:', insertError);
@@ -143,13 +153,19 @@ export async function POST(request: Request) {
             return fail('Booking tak berjaya. Cuba lagi ya.', 500);
         }
 
-        return NextResponse.json({
+        after(() => addHoldEvent(booking));
+        const response = NextResponse.json({
             paymentUrl: purchase.checkout_url,
             bookingId: booking.id,
             totalNights,
             totalAmount: totalAmountCents / 100,
             depositAmount: depositCents / 100,
         });
+        response.cookies.set(HOLD_COOKIE, booking.id, {
+            httpOnly: true, sameSite: 'lax', secure: new URL(request.url).protocol === 'https:',
+            path: '/api', expires: holdExpiresAt,
+        });
+        return response;
     } catch (error) {
         console.error('Error creating booking:', error);
         return fail('Ada masalah kat server kami. Cuba lagi sekejap lagi.', 500);

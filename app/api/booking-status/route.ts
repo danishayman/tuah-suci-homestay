@@ -1,3 +1,6 @@
+import { cookies } from 'next/headers';
+import { HOLD_COOKIE } from '@/app/lib/hold';
+import { cancelPurchase, getPurchase } from '@/app/lib/chip';
 import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/bookings';
@@ -10,7 +13,10 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // the access token, and only non-sensitive fields are returned.
 export async function GET(request: Request) {
     try {
-        const id = new URL(request.url).searchParams.get('id');
+        const params = new URL(request.url).searchParams;
+        const current = params.has('current');
+        const id = current ? (await cookies()).get(HOLD_COOKIE)?.value : params.get('id');
+        if (current && !id) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
         if (!id || !UUID_PATTERN.test(id)) {
             return NextResponse.json({ error: 'Invalid booking id' }, { status: 400 });
         }
@@ -30,6 +36,13 @@ export async function GET(request: Request) {
             console.error(`Booking ${id}: could not check payment with CHIP`, settleError);
         }
 
+        const serverNow = Date.now();
+        const expires = booking.pending_expires_at;
+        const hold = booking.payment_status === 'pending' && expires && Date.parse(expires) > serverNow && booking.checkout_url
+            ? { id, expires, serverNow, url: booking.checkout_url, start: booking.check_in, end: booking.check_out }
+            : null;
+        if (current) return NextResponse.json(hold, { headers: { 'Cache-Control': 'no-store' } });
+
         // Invoice and receipt numbers, for links to their printable pages and PDFs.
         let documents: { type: 'invoice' | 'receipt'; number: string; kind?: string }[] = [];
         if (booking.invoice_no) {
@@ -48,7 +61,8 @@ export async function GET(request: Request) {
             {
                 booking: toPublicBooking(booking),
                 documents,
-                checkoutUrl: booking.payment_status === 'pending' ? booking.checkout_url : null,
+                hold,
+                checkoutUrl: hold?.url ?? null,
                 balanceOpen:
                     booking.payment_status === 'paid' &&
                     booking.balance_status === 'unpaid' &&
@@ -59,5 +73,36 @@ export async function GET(request: Request) {
     } catch (error) {
         console.error('Error fetching booking status:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    }
+}
+
+// Same private booking link as the status page. Never release a payable purchase locally.
+export async function POST(request: Request) {
+    if (!request.headers.get('content-type')?.startsWith('application/json')) {
+        return NextResponse.json(null, { status: 415 });
+    }
+    try {
+        const { id, action } = await request.json();
+        if (action !== 'cancel' || typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+            return NextResponse.json(null, { status: 400 });
+        }
+        const { data, error } = await getSupabase().from('bookings').select('*').eq('id', id).maybeSingle();
+        if (error) throw error;
+        if (!data) return NextResponse.json(null, { status: 404 });
+        const booking = data as Booking;
+        if (booking.payment_status === 'pending' && booking.chip_purchase_id) {
+            const current = await getPurchase(booking.chip_purchase_id);
+            if (['created', 'viewed', 'error'].includes(current.status)) {
+                const purchase = await cancelPurchase(booking.chip_purchase_id);
+                if (purchase.status !== 'cancelled') return NextResponse.json(null, { status: 409 });
+            }
+        }
+        const result = await settleBooking(booking);
+        if (result.payment_status !== 'expired') return NextResponse.json(null, { status: 409 });
+        const response = NextResponse.json({ cancelled: true });
+        if ((await cookies()).get(HOLD_COOKIE)?.value === id) response.cookies.delete({ name: HOLD_COOKIE, path: '/api' });
+        return response;
+    } catch {
+        return NextResponse.json(null, { status: 503 });
     }
 }

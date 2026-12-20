@@ -1,5 +1,6 @@
 "use client";
 
+import HoldNotice from '@/app/components/HoldNotice';
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { depositFor, formatRM, PRICE_PER_NIGHT_CENTS, todayInMalaysia } from "@/app/lib/pricing";
@@ -54,6 +55,12 @@ export default function BookingBox() {
     const [booked, setBooked] = useState<Set<string> | null>(null);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    useEffect(() => {
+        const refresh = () => setAttempt(n => n + 1);
+        window.addEventListener('tuah:hold-ended', refresh);
+        return () => window.removeEventListener('tuah:hold-ended', refresh);
+    }, []);
+
     // Chosen nights, first and last inclusive. Check-out is the morning after `last`.
     const [first, setFirst] = useState<string | null>(null);
     const [last, setLast] = useState<string | null>(null);
@@ -95,6 +102,7 @@ export default function BookingBox() {
 
     return (
         <section id="tempah" aria-labelledby="tempah-heading" className="scroll-mt-20 rounded-2xl border border-line bg-white p-4 shadow-[0_14px_40px_-24px_rgba(34,41,46,0.45)] sm:p-5">
+            <HoldNotice />
             <p className="text-sm font-semibold text-ink-muted">
                 <span className="font-playfair text-[26px] font-extrabold text-ink">{formatRM(PRICE_PER_NIGHT_CENTS)}</span> / malam · satu rumah
             </p>

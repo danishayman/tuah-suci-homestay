@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { google } from 'googleapis';
 import type { Booking } from './supabase';
 
@@ -135,4 +136,46 @@ export async function markBalancePaidInCalendar(booking: Booking): Promise<void>
         eventId: booking.calendar_event_id,
         requestBody: { summary: alreadyMarked ? summary : `${summary}${FULL_PAID}`, description },
     });
+}
+
+// Advisory only. Never match BOOKED/TEMPAHAN, even when cleanup is delayed.
+function holdEventId(id: string) {
+    return createHash('sha256').update('hold:' + id).digest('hex');
+}
+
+export async function addHoldEvent(booking: Booking) {
+    if (!booking.pending_expires_at) return;
+    const until = new Intl.DateTimeFormat('en-GB', {
+        timeZone: TIME_ZONE, dateStyle: 'medium', timeStyle: 'short',
+    }).format(new Date(booking.pending_expires_at));
+    try {
+        await calendarClient().events.insert({
+            calendarId: process.env.GOOGLE_CALENDAR_ID,
+            sendUpdates: 'none',
+            requestBody: {
+                id: holdEventId(booking.id),
+                summary: 'HOLD hingga ' + until + ' MYT',
+                transparency: 'transparent',
+                reminders: { useDefault: false },
+                start: { date: booking.check_in },
+                end: { date: booking.check_out },
+            },
+        });
+    } catch {
+        console.error('Could not display temporary calendar hold', booking.id);
+    }
+}
+
+export async function removeHoldEvent(id: string) {
+    try {
+        await calendarClient().events.delete({
+            calendarId: process.env.GOOGLE_CALENDAR_ID,
+            eventId: holdEventId(id),
+            sendUpdates: 'none',
+        });
+    } catch (error) {
+        if (![404, 410].includes(Number((error as { code?: number }).code))) {
+            console.error('Could not remove temporary calendar hold', id);
+        }
+    }
 }

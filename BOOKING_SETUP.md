@@ -7,16 +7,26 @@ Guests pay in two parts, both online through CHIP:
 - **Deposit, when booking.** RM50 for 1-3 nights, plus RM50 for each night after the third (4 nights RM100, 5 nights RM150, 7 nights RM250). Non-refundable, and deducted from the total. Paying it confirms the booking. The rule is `depositFor()` in `app/lib/pricing.ts`.
 - **Balance (total minus deposit), from check-in day until check-out day.** Keys are handed over once it is paid.
 
-1. The guest picks dates on `/booking`. `POST /api/create-booking` checks Supabase and Google Calendar, saves a `pending` booking that holds the dates for 30 minutes, and creates a CHIP purchase for the **deposit** that stops accepting payment when the hold ends.
+1. The guest picks dates on `/booking`. `POST /api/create-booking` checks Supabase and Google Calendar, saves a `pending` booking that holds the dates for 15 minutes, and creates a CHIP purchase for the **deposit** that stops accepting payment when the hold ends.
 2. The guest pays on CHIP's page. CHIP calls `POST /api/chip-callback`, and the guest is sent back to `/booking/status?id=...`.
 3. Both of those ask CHIP's API directly whether the purchase is paid (`settleBooking` in `app/lib/bookings.ts`). The first one to see `paid` marks the booking paid (`payment_status = 'paid'` means the deposit is paid and the dates are secured), then:
    - adds an all-day `BOOKED - <name>` event to Google Calendar,
    - sends you a Telegram message,
    - issues the booking's invoice (`INV-2026-0001`) and a receipt for the deposit (`RCP-2026-0001`),
    - emails the guest a confirmation with both documents shown in the email and attached as PDFs, the balance due, and a link to their booking page (you on bcc).
-4. Unpaid holds are released the next time someone asks for overlapping dates, or when the guest's status page is opened after the hold ends.
+4. Availability ignores lapsed holds. An overlapping checkout, status check or the daily reminder job settles them with CHIP. While a bank is processing payment, the database keeps the nights reserved pending verification.
 5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): the guest is emailed a link to pay the balance, and you get a Telegram list of today's check-ins showing who has paid.
 6. On the guest's booking page, a **Bayar Baki** button works from check-in day until check-out day. `POST /api/pay-balance` creates a CHIP purchase for the balance. When it is paid (`settleBalance`), `balance_status` becomes `paid`, the calendar event is marked `- FULL PAID`, you get a Telegram message that the guest can collect the keys, and the guest is emailed the final receipt (shown and attached as a PDF, you on bcc). The guest's page then shows **Bayaran Penuh Diterima**.
+
+## Temporary holds
+
+For an existing database, run **supabase/migration-holds.sql** in Supabase SQL Editor **before deploying**. New installations include it in the full schema. Existing deadlines stay unchanged. Set CRON_SECRET in Vercel for daily cleanup.
+
+- app/lib/hold.ts sets the deposit deadline. Check-out day can be another guest's arrival day.
+- The same browser can resume its latest hold from the homepage or booking page using a short-lived HTTP-only cookie. The status link also works. Closing CHIP leaves the hold active. Explicit cancellation checks CHIP before freeing the dates.
+- One active checkout per email or phone. Each contact may start three checkouts per rolling hour. On Vercel, a hashed proxy-provided address limits each network address to ten per hour. Cancelled checkouts still count. These limits apply to created holds.
+- A transparent Google Calendar HOLD shows the deadline in Malaysia time. Check the website before accepting a manual booking. Expired labels can remain until reconciliation. Mark manual reservations BOOKED or TEMPAHAN. If a conflict is detected when payment arrives, review the refund alert in Telegram and refund through CHIP.
+- The morning job checks up to 25 lapsed pending bookings. If CHIP or Calendar cannot verify a payment, retry via the booking status page. Run supabase/test-holds.sql only in an empty test database.
 
 ## Invoices and receipts
 

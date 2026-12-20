@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { format, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, isBefore, isAfter, startOfDay, addDays } from 'date-fns';
 import { ms } from 'date-fns/locale';
+import { HOLD_MINUTES } from '@/app/lib/hold';
+import HoldNotice from '@/app/components/HoldNotice';
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
 import { depositFor, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
@@ -88,6 +90,12 @@ export default function BookingPage() {
     const [calendarLoading, setCalendarLoading] = useState(true);
     const [calendarError, setCalendarError] = useState(false);
     const [calendarAttempt, setCalendarAttempt] = useState(0);
+    useEffect(() => {
+        const refresh = () => setCalendarAttempt(n => n + 1);
+        window.addEventListener('tuah:hold-ended', refresh);
+        return () => window.removeEventListener('tuah:hold-ended', refresh);
+    }, []);
+
     const [bookedRanges, setBookedRanges] = useState<BookedRange[]>([]);
 
     // Date selection
@@ -275,9 +283,14 @@ export default function BookingPage() {
         return false;
     };
 
+    // A booked night is still a valid departure day for the preceding stay.
+    const canDepart = (day: Date) => selectedCheckIn && !selectedCheckOut
+        && isAfter(day, selectedCheckIn) && differenceInCalendarDays(day, selectedCheckIn) <= MAX_NIGHTS
+        && !wouldCrossBookedDate(selectedCheckIn, day);
+
     const handleDateClick = (day: Date) => {
         const today = startOfDay(new Date());
-        if (isBefore(day, today) || isDateBooked(day) || !isSameMonth(day, currentDate)) return;
+        if (isBefore(day, today) || (isDateBooked(day) && !canDepart(day)) || !isSameMonth(day, currentDate)) return;
 
         if (!selectedCheckIn || (selectedCheckIn && selectedCheckOut)) {
             setSelectedCheckIn(day);
@@ -474,6 +487,7 @@ export default function BookingPage() {
 
             {/* Content */}
             <main className="max-w-4xl mx-auto px-4 sm:px-8 py-8">
+                <HoldNotice />
 
                 {/* === STEP 1: Select Dates === */}
                 {currentStep === 1 && (
@@ -586,7 +600,7 @@ export default function BookingPage() {
                                                     );
                                                 }
 
-                                                const booked = isDateBooked(day);
+                                                const booked = isDateBooked(day) && !canDepart(day);
                                                 const isToday = isSameDay(day, new Date());
                                                 const isPast = isBefore(startOfDay(day), startOfDay(new Date()));
                                                 const isCheckIn = Boolean(selectedCheckIn && isSameDay(day, selectedCheckIn));
@@ -859,7 +873,7 @@ export default function BookingPage() {
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                     </svg>
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
-                                        <p>Tarikh ni kami hold <strong>30 minit</strong> lepas tekan bayar.</p>
+                                        <p>Tarikh ni kami hold <strong>{HOLD_MINUTES} minit</strong> lepas tekan bayar.</p>
                                         <p>
                                             Deposit RM{depositAmount} <strong>tak boleh refund</strong> kalau cancel.
                                             Baki RM{balanceAmount.toLocaleString('ms-MY')} bayar online masa check-in, sebelum ambil kunci.

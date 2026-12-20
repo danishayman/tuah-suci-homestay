@@ -2,6 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import HoldNotice, { type ActiveHold } from '@/app/components/HoldNotice';
 import Link from 'next/link';
 import type { PublicBooking } from '@/app/lib/supabase';
 import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
@@ -60,8 +61,8 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-warning',
     },
     unpaid: {
-        title: 'Bayaran Belum Siap',
-        message: 'Bayaran belum masuk lagi. Tarikh still kami hold buat sementara.',
+        title: 'Menunggu Bayaran',
+        message: 'Kami belum menerima bayaran. Semak status sebelum mencuba lagi.',
         tone: 'bg-warning',
     },
     expired: {
@@ -70,8 +71,8 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
         tone: 'bg-danger',
     },
     refund: {
-        title: 'WhatsApp Kami Ya',
-        message: 'Bayaran masuk lepas masa booking tamat, dan tarikh tu dah diambil orang lain. Kami akan refund bayaran tu.',
+        title: 'Hubungi Kami melalui WhatsApp',
+        message: 'Kami menerima bayaran tetapi tarikh pilihan anda telah ditempah oleh tetamu lain. Kami akan mengembalikan bayaran anda.',
         tone: 'bg-danger',
     },
     notfound: {
@@ -102,7 +103,7 @@ function BookingStatusContent() {
     const returningFromBalance = searchParams.get('baki') === '1';
 
     const [booking, setBooking] = useState<PublicBooking | null>(null);
-    const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+    const [hold, setHold] = useState<ActiveHold | null>(null);
     const [documents, setDocuments] = useState<BookingDocument[]>([]);
     const [balanceOpen, setBalanceOpen] = useState(false);
     const [startingBalance, setStartingBalance] = useState(false);
@@ -127,7 +128,7 @@ function BookingStatusContent() {
                 if (response.ok) {
                     const data = await response.json();
                     setBooking(data.booking);
-                    setCheckoutUrl(data.checkoutUrl);
+                    setHold(data.hold);
                     setDocuments(Array.isArray(data.documents) ? data.documents : []);
                     setBalanceOpen(Boolean(data.balanceOpen));
                     status = data.booking.payment_status;
@@ -311,13 +312,9 @@ function BookingStatusContent() {
 
                 {/* Actions */}
                 <div className={`p-6 space-y-3 ${booking ? 'pt-0' : ''}`}>
-                    {view === 'unpaid' && checkoutUrl && (
-                        <a
-                            href={checkoutUrl}
-                            className="block w-full py-3 rounded-lg bg-gold hover:bg-gold-hover text-ink font-montserrat font-bold text-center transition-all duration-200"
-                        >
-                            Sambung Bayar
-                        </a>
+                    {view === 'unpaid' && hold && <HoldNotice initial={hold} />}
+                    {view === 'unpaid' && !hold && (
+                        <button className="w-full underline" onClick={retry}>Semak status bayaran</button>
                     )}
 
                     {view === 'balanceDue' && (

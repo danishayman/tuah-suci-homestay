@@ -1,6 +1,6 @@
 import { getSupabase, Booking, PublicBooking } from './supabase';
 import { createPurchase, getPurchase, ChipPurchase } from './chip';
-import { createBookingEvent, markBalancePaidInCalendar } from './calendar';
+import { isBlockedInCalendar, removeHoldEvent, createBookingEvent, markBalancePaidInCalendar } from './calendar';
 import { notifyBalancePaid, notifyBookingPaid, notifyRefundNeeded } from './notify';
 import { issueReceipt, type Receipt } from './receipts';
 import { balanceDue, isBalanceWindowOpen, todayInMalaysia } from './pricing';
@@ -8,7 +8,6 @@ import { chipCallbackUrl, statusUrl } from './site';
 
 export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
 export { statusUrl, chipCallbackUrl } from './site';
-export const HOLD_MINUTES = 30;
 export const MAX_NIGHTS = 30;
 
 const EXCLUSION_VIOLATION = '23P01';
@@ -52,7 +51,7 @@ export async function releaseStaleHolds(checkIn: string, checkOut: string): Prom
         .from('bookings')
         .select('*')
         .eq('payment_status', 'pending')
-        .lt('pending_expires_at', new Date().toISOString())
+        .lte('pending_expires_at', new Date().toISOString())
         .lt('check_in', checkOut)
         .gt('check_out', checkIn);
     if (error) throw error;
@@ -82,9 +81,13 @@ export async function settleBooking(booking: Booking): Promise<Booking> {
         return confirmPaid(booking, purchase);
     }
 
+    // Avoid releasing a stay while the bank is processing a payment.
+    if (purchase && ['pending_charge', 'pending_execute', 'pending_capture'].includes(purchase.status)) {
+        return booking;
+    }
     const holdLapsed =
-        !booking.pending_expires_at || new Date(booking.pending_expires_at).getTime() < Date.now();
-    if (booking.payment_status === 'pending' && holdLapsed) {
+        !booking.pending_expires_at || new Date(booking.pending_expires_at).getTime() <= Date.now();
+    if (booking.payment_status === 'pending' && (holdLapsed || purchase?.status === 'cancelled' || purchase?.status === 'expired')) {
         const { data, error } = await getSupabase()
             .from('bookings')
             .update({ payment_status: 'expired', updated_at: new Date().toISOString() })
@@ -93,10 +96,25 @@ export async function settleBooking(booking: Booking): Promise<Booking> {
             .select()
             .maybeSingle();
         if (error) throw error;
+        if (data) await removeHoldEvent(booking.id);
         return (data as Booking) || reload(booking.id, booking);
     }
 
     return booking;
+}
+
+async function flagConflict(booking: Booking, purchase: ChipPurchase, now: string) {
+    const { data, error } = await getSupabase().from('bookings')
+        .update({ payment_status: 'refund_needed', paid_at: now, payment_ref: purchase.id, updated_at: now })
+        .eq('id', booking.id)
+        .in('payment_status', ['pending', 'expired'])
+        .select()
+        .maybeSingle();
+    if (error) throw error;
+    if (!data) return reload(booking.id, booking);
+    await removeHoldEvent(booking.id);
+    await notifyRefundNeeded(data as Booking);
+    return data as Booking;
 }
 
 async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Booking> {
@@ -108,6 +126,10 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
     }
 
     const now = new Date().toISOString();
+    // A manual reservation may have been added during checkout.
+    if (await isBlockedInCalendar(booking.check_in, booking.check_out)) {
+        return flagConflict(booking, purchase, now);
+    }
     // Conditional update: only one caller can move the row to 'paid'.
     const { data, error } = await db
         .from('bookings')
@@ -125,16 +147,7 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
 
     if (error) {
         if (error.code !== EXCLUSION_VIOLATION) throw error;
-        // Paid after the hold lapsed, and someone else now holds these dates.
-        const { data: flagged } = await db
-            .from('bookings')
-            .update({ payment_status: 'refund_needed', paid_at: now, payment_ref: purchase.id, updated_at: now })
-            .eq('id', booking.id)
-            .eq('payment_status', 'expired')
-            .select()
-            .maybeSingle();
-        if (flagged) await notifyRefundNeeded(flagged as Booking);
-        return (flagged as Booking) || reload(booking.id, booking);
+        return flagConflict(booking, purchase, now);
     }
 
     if (!data) {
@@ -152,6 +165,7 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
     } catch (calendarError) {
         console.error(`Booking ${paid.id}: failed to create calendar event`, calendarError);
     }
+    await removeHoldEvent(paid.id);
     const issued = await tryIssueReceipt(paid, 'deposit');
     if (issued) paid = issued.booking;
     await notifyBookingPaid(paid, calendarUpdated, issued?.receipt ?? null);

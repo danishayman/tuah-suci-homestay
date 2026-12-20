@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
-import { settleBalance } from '@/app/lib/bookings';
+import { settleBooking, settleBalance } from '@/app/lib/bookings';
 import { todayInMalaysia } from '@/app/lib/pricing';
 import { sendBalanceReminder, sendCheckInSummary } from '@/app/lib/notify';
 import { catchUpReceipts, type CatchUpResult } from '@/app/lib/receipt-catchup';
@@ -18,6 +18,8 @@ export async function GET(request: Request) {
     if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    after(reconcileHolds);
 
     // Separate from the reminders, so a failure in one does not stop the other.
     let receipts: CatchUpResult | { error: string };
@@ -68,5 +70,24 @@ export async function GET(request: Request) {
     } catch (error) {
         console.error('Check-in reminder job failed:', error);
         return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    }
+}
+
+async function reconcileHolds() {
+    // Catch abandoned checkouts even if nobody returns to those dates.
+    try {
+        const { data, error } = await getSupabase().from('bookings').select('*')
+            .eq('payment_status', 'pending').lte('pending_expires_at', new Date().toISOString())
+            .order('pending_expires_at').limit(25);
+        if (error) throw error;
+        for (const row of (data || []) as Booking[]) {
+            try {
+                await settleBooking(row);
+            } catch {
+                console.error('Could not reconcile hold', row.id);
+            }
+        }
+    } catch {
+        console.error('Hold catch-up failed');
     }
 }
