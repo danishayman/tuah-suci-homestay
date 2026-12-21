@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { PublicBooking } from '@/app/lib/supabase';
 import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
 import { formatDate } from '@/app/lib/dateFormat';
+import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
@@ -70,7 +71,9 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
     },
     expired: {
         title: 'Tempahan sementara dah tamat',
-        message: 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.',
+        message: ONLINE_BOOKING_ENABLED
+            ? 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.'
+            : 'Kami tak terima bayaran sebelum masa tamat. WhatsApp kami untuk tempahan baru.',
         tone: 'bg-danger',
     },
     cancelled: {
@@ -275,7 +278,9 @@ function BookingStatusContent() {
                                 <dt className="text-sm text-ink-muted font-montserrat">
                                     Baki
                                     {booking.balance_status !== 'paid' && (
-                                        <span className="block text-xs">Baki boleh dijelaskan secara dalam talian selewat-lewatnya pada hari daftar masuk ({formatDate(booking.check_in)}).</span>
+                                        <span className="block text-xs">{ONLINE_BOOKING_ENABLED
+                                            ? `Baki boleh dijelaskan secara dalam talian selewat-lewatnya pada hari daftar masuk (${formatDate(booking.check_in)}).`
+                                            : 'Bayaran online ditutup sementara. WhatsApp kami untuk uruskan bayaran baki.'}</span>
                                     )}
                                 </dt>
                                 <dd className="text-lg font-bold text-ink font-playfair text-right">
@@ -363,7 +368,7 @@ function BookingStatusContent() {
                         </button>
                     )}
 
-                    {view === 'expired' && (
+                    {view === 'expired' && ONLINE_BOOKING_ENABLED && (
                         <Link
                             href="/booking"
                             className="block w-full py-3 rounded-lg bg-gold hover:bg-gold-hover text-ink font-montserrat font-bold text-center transition-all duration-200"
@@ -372,7 +377,7 @@ function BookingStatusContent() {
                         </Link>
                     )}
 
-                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'notfound' || view === 'error') && (
+                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'notfound' || view === 'error' || (!ONLINE_BOOKING_ENABLED && view === 'expired')) && (
                         <a
                             href={`https://wa.me/60175240056?text=${encodeURIComponent(whatsappText)}`}
                             target="_blank"

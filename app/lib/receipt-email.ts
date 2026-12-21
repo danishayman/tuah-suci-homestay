@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING_ENABLED } from './booking-mode';
 // Guest emails that carry invoices and receipts: shown in the email, attached as PDFs,
 // and linked to the printable page. SERVER ONLY.
 import type { Booking } from './supabase';
@@ -156,11 +157,12 @@ export async function sendDepositReceiptEmail(booking: Booking, receipt: Receipt
 <p>Thank you for booking Tuah Suci Homestay, ${e(booking.guest_name)}. We have received your deposit and your dates are secured.</p>
 <p>Receipt <strong>${e(receipt.receipt_no)}</strong> and invoice <strong>${e(invoiceDoc.number)}</strong> are shown below and attached as PDFs.</p>
 ${
-    balance > 0
+    balance > 0 && ONLINE_BOOKING_ENABLED
         ? `<p>The <strong>balance of ${formatMoney(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDay(booking.check_in)}</strong>).</p>
 <p>You can pay it now if you like, but there is no need to: you can also pay on check-in day. Either way, use the button below, which opens your booking page. We will also email you the payment link on the morning of check-in.</p>
 ${buttonHtml(statusUrl(booking.id), `Pay balance ${formatMoney(balance)} (optional)`)}`
-        : buttonHtml(statusUrl(booking.id), 'View my booking')
+        : `${balance > 0 ? `<p>Please contact us on WhatsApp about the remaining <strong>${formatMoney(balance)}</strong>.</p>` : ''}
+${buttonHtml(statusUrl(booking.id), 'View my booking')}`
 }`;
 
     return sendWithDocuments(booking, receipt, {

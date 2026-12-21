@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 import { createHash } from 'node:crypto';
 import { HOLD_COOKIE, HOLD_MINUTES } from '@/app/lib/hold';
 import { after, NextResponse } from 'next/server';
@@ -21,6 +22,10 @@ const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     try {
         const body = await request.json();
         const guestName = String(body.guestName ?? '').trim();

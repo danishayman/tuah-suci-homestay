@@ -1,9 +1,14 @@
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 import { NextResponse } from 'next/server';
 import { findActiveBookings } from '@/app/lib/bookings';
 import { isBlockedInCalendar } from '@/app/lib/calendar';
 import { parseIsoDate } from '@/app/lib/dateFormat';
 
 export async function GET(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     try {
         const { searchParams } = new URL(request.url);
         const checkIn = searchParams.get('checkIn');

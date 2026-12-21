@@ -1,9 +1,13 @@
 import { CardIcon, ClockIcon, DoorOutIcon, LockIcon, TagIcon } from "./icons";
+import { ONLINE_BOOKING_ENABLED } from "@/app/lib/booking-mode";
 
 const ROWS = [
     { Icon: ClockIcon, term: "Check-in", detail: "3.00 petang" },
     { Icon: DoorOutIcon, term: "Check-out", detail: "12.00 tengah hari" },
     { Icon: TagIcon, term: "Harga", detail: "RM350 semalam, untuk satu rumah" },
+];
+
+const PAYMENT_ROWS = [
     {
         Icon: LockIcon,
         term: "Deposit",
@@ -17,7 +21,7 @@ export default function StayInfo() {
         <section id="info" aria-labelledby="info-heading" className="scroll-mt-20 border-t border-line py-9">
             <h2 id="info-heading" className="font-playfair text-2xl font-extrabold text-ink sm:text-[28px]">Info penting</h2>
             <dl className="mt-5 divide-y divide-line">
-                {ROWS.map(({ Icon, term, detail }) => (
+                {(ONLINE_BOOKING_ENABLED ? [...ROWS, ...PAYMENT_ROWS] : ROWS).map(({ Icon, term, detail }) => (
                     <div key={term} className="grid grid-cols-[auto_7rem_1fr] items-start gap-x-3 py-3.5 sm:grid-cols-[auto_9rem_1fr]">
                         <Icon className="mt-0.5 h-5 w-5 text-brand" />
                         <dt className="text-[15px] font-bold text-ink">{term}</dt>

@@ -10,6 +10,8 @@ import NearbyAttractions from "./components/NearbyAttractions";
 import Faq from "./components/Faq";
 import Footer, { ClosingCall } from "./components/Footer";
 import MobileBookingBar from "./components/MobileBookingBar";
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from "./lib/booking-mode";
+import { WHATSAPP_URL } from "./lib/content";
 
 export default function Home() {
     return (
@@ -25,7 +27,15 @@ export default function Home() {
                     </div>
                     <aside className="mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-8" aria-label="Tempahan">
                         <div className="lg:sticky lg:top-24">
-                            <BookingBox />
+                            {ONLINE_BOOKING_ENABLED ? <BookingBox /> : (
+                                <section className="rounded-2xl border border-line bg-white p-5">
+                                    <h2 className="font-playfair text-xl font-extrabold text-ink">Tempahan melalui WhatsApp</h2>
+                                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
+                                    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-deep">
+                                        WhatsApp Kami
+                                    </a>
+                                </section>
+                            )}
                         </div>
                     </aside>
                     <div className="mt-8 lg:col-start-1 lg:mt-5">
@@ -40,10 +50,10 @@ export default function Home() {
                     </div>
                 </div>
 
-                <ClosingCall />
+                {ONLINE_BOOKING_ENABLED && <ClosingCall />}
             </main>
             <Footer />
-            <MobileBookingBar />
+            {ONLINE_BOOKING_ENABLED && <MobileBookingBar />}
             <Analytics />
         </>
     );

@@ -9,6 +9,8 @@ import { loadBookedNights } from "@/app/lib/bookedNights";
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
 import { depositFor, MAX_GUESTS, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { WHATSAPP_URL } from '@/app/lib/content';
 
 const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
 // Mirrors MAX_NIGHTS in app/lib/bookings.ts,
@@ -74,6 +76,25 @@ const inputClass = (invalid: boolean) => `${inputBase} ${invalid
     : 'border-field focus:border-brand focus:ring-brand/20'}`;
 
 export default function BookingPage() {
+    if (ONLINE_BOOKING_ENABLED) return <BookingForm />;
+
+    return (
+        <main className="flex min-h-screen items-center justify-center bg-cream px-4 py-12">
+            <section className="w-full max-w-md rounded-2xl border border-line bg-white p-6">
+                <h1 className="font-playfair text-2xl font-extrabold text-ink">Tempahan melalui WhatsApp</h1>
+                <p className="mt-3 text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-brand px-4 py-2.5 font-bold text-white hover:bg-brand-deep">
+                        WhatsApp Kami
+                    </a>
+                    <Link href="/" className="font-semibold text-brand underline underline-offset-4">Kembali ke laman utama</Link>
+                </div>
+            </section>
+        </main>
+    );
+}
+
+function BookingForm() {
     const [currentStep, setCurrentStep] = useState(1);
     const stepHeadingRef = useRef<HTMLHeadingElement>(null);
     const hasChangedStep = useRef(false);

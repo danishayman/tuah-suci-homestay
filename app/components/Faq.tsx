@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
 
 type FaqItemProps = {
     id: string;
@@ -53,20 +54,24 @@ const FaqItem = ({ id, question, answer, isOpen, toggleOpen }: FaqItemProps) => 
     );
 };
 
+const bookingQuestions = [
+    {
+        question: "Macam mana nak tempah?",
+        answer: "Tekan Tempah Sekarang, pilih tarikh check-in dan check-out, lepas tu isi maklumat tetamu. Bila kami terima deposit, tempahan terus sah. Kalau perlukan bantuan, WhatsApp kami di +60 17-524 0056.",
+    },
+    {
+        question: "Kena bayar penuh masa tempah?",
+        answer: "Tak perlu. Untuk 1 hingga 3 malam, deposit cuma RM50. Mulai malam keempat, tambah RM50 untuk setiap malam tambahan. Deposit ni sebahagian daripada jumlah bayaran. Bila tempahan dah sah, boleh bayar baki online bila-bila masa, termasuk pada hari check-in sebelum ambil kunci.",
+    },
+    {
+        question: "Kalau saya batalkan tempahan, boleh dapat balik deposit?",
+        answer: "Kalau batalkan tempahan, deposit tak dipulangkan. Nak tukar tarikh? WhatsApp kami dulu supaya kami boleh semak tarikh kosong.",
+    },
+];
+
 export default function Faq() {
     const faqItems = [
-        {
-            question: "Macam mana nak tempah?",
-            answer: "Tekan Tempah Sekarang, pilih tarikh check-in dan check-out, lepas tu isi maklumat tetamu. Bila kami terima deposit, tempahan terus sah. Kalau perlukan bantuan, WhatsApp kami di +60 17-524 0056.",
-        },
-        {
-            question: "Kena bayar penuh masa tempah?",
-            answer: "Tak perlu. Untuk 1 hingga 3 malam, deposit cuma RM50. Mulai malam keempat, tambah RM50 untuk setiap malam tambahan. Deposit ni sebahagian daripada jumlah bayaran. Bila tempahan dah sah, boleh bayar baki online bila-bila masa, termasuk pada hari check-in sebelum ambil kunci.",
-        },
-        {
-            question: "Kalau saya batalkan tempahan, boleh dapat balik deposit?",
-            answer: "Kalau batalkan tempahan, deposit tak dipulangkan. Nak tukar tarikh? WhatsApp kami dulu supaya kami boleh semak tarikh kosong.",
-        },
+        ...(ONLINE_BOOKING_ENABLED ? bookingQuestions : []),
         {
             question: "Sesuai tak kalau bawa anak kecil?",
             answer: "Sesuai. Ada ruang untuk anak-anak bermain dan kolam renang untuk kanak-kanak dan orang dewasa. Ibu bapa atau penjaga kena sentiasa awasi anak-anak di kawasan kolam.",

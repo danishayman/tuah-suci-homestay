@@ -1,3 +1,4 @@
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { startBalancePayment } from '@/app/lib/bookings';
@@ -14,6 +15,10 @@ const REFUSALS = {
 // Starts (or resumes) the online balance payment. The unguessable booking id is the
 // access token, as on the status page; the amount is always computed on the server.
 export async function POST(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     try {
         const body = await request.json().catch(() => null);
         const id = body?.id;
