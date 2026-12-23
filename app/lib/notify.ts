@@ -282,7 +282,7 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             '',
             ...bookingLines(booking),
             '',
-            ...(balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`, ''] : []),
+            ...(ONLINE_BOOKING_ENABLED && balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`, ''] : []),
             calendarUpdated
                 ? '📅 Calendar updated.'
                 : '⚠️ Calendar update failed. Please block these dates manually.',
