@@ -144,18 +144,13 @@ Telegram and email are each skipped if their variables are missing; the booking 
 2. **Google Calendar:** in Google Calendar > Settings > your homestay calendar > "Share with specific people", change the service account (`GOOGLE_CLIENT_EMAIL`) to **Make changes to events**. With read-only access the booking is still confirmed, but the Telegram message will warn that the calendar was not updated.
 3. **CHIP:** finish or cancel existing test checkouts in CHIP before switching keys. For confirmed test stays, set `payment_status` to `cancelled` and remove their date blocks from Google Calendar. Keep their payment records and receipts. Verify the live key and Brand ID in Vercel Production, then redeploy. Keep Preview and local development on the test key.
 
-## Google Sheets tracking
+## Sales records
 
-Use a private Google Sheet to view website bookings, recorded deposits and balances, and invoice and receipt numbers. The **Summary**, **Bookings**, and **Payments** tabs refresh every five minutes while the sheet is closed. The first run imports historical rows. The app remains the system of record. The report includes guest names and omits contact details, IC numbers and checkout links. Calendar-only stays and payments recorded outside the app are outside this report. Gross receipts include money received on cancelled or refund-needed bookings and are before fees or refunds.
+The **Sales** page on the admin site replaces the old Google Sheet. It shows money received, balances still to collect, stays, nights filled and every payment, by year, and downloads each year's payments or bookings as a CSV file. It covers bookings made on the website or added on the admin page. Calendar-only stays are not counted. Money received includes cancelled and refund-needed bookings, and is before fees or refunds.
 
-On existing databases, apply `ALTER TABLE public.bookings ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;` in Supabase before deploying the report that uses this field. Set `is_test` to `true` for individually verified test bookings to omit them and their payments from the sheet while retaining their booking and receipt history.
+Set `is_test` to `true` in Supabase for individually verified test bookings to leave them and their payments out of the figures while keeping their history.
 
-1. Generate a dedicated random secret, for example with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set `BOOKING_REPORT_SECRET` in Vercel Production and deploy this version of the app.
-2. Open the tracker in Google Sheets. If you're setting up a new tracker, create a private blank sheet. Set **Share → General access** to **Restricted** before importing any records. Open **Extensions → Apps Script** and copy in [scripts/google-sheets-sync.gs](scripts/google-sheets-sync.gs). Under **Services → Add a service**, add **Google Sheets API**.
-3. In Apps Script **Project Settings → Script properties**, add `BOOKING_REPORT_URL` with the value `https://tuahsucihomestay.com/api/reports/google-sheets`. Add `BOOKING_REPORT_SECRET` with the same value you set in Vercel.
-4. Run `installBookingSync` once from the Apps Script editor and approve the requested Google permissions. It fills the three tabs and installs the five-minute trigger. Check **Summary → Last synced (MYT)** to confirm the first refresh. You can also run `syncBookingReport` for an immediate refresh.
-
-Keep sharing restricted and give other people Viewer access if needed. Editors of the spreadsheet can access the bound script and its properties. The three synced tabs are managed by the script, so put personal notes in a separate tab. To pause updates, delete the `syncBookingReport` trigger in Apps Script. To revoke access, rotate or remove the Vercel report secret and redeploy.
+To switch off an old tracker sheet, open it, go to **Extensions → Apps Script → Triggers** and delete the `syncBookingReport` trigger. `BOOKING_REPORT_SECRET` in Vercel is no longer used and can be removed.
 
 ## Testing locally
 

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarIcon, HomeIcon, ListIcon, TagIcon } from '@/app/components/icons';
+import { CalendarIcon, ChartIcon, HomeIcon, ListIcon, TagIcon } from '@/app/components/icons';
 
 const LINKS = [
     { href: '/', label: 'Today', Icon: HomeIcon },
     { href: '/calendar', label: 'Calendar', Icon: CalendarIcon },
     { href: '/bookings', label: 'Bookings', Icon: ListIcon },
+    { href: '/sales', label: 'Sales', Icon: ChartIcon },
     { href: '/prices', label: 'Prices', Icon: TagIcon },
 ];
 
@@ -16,7 +17,7 @@ export default function AdminNav() {
     const pathname = usePathname();
     return (
         <nav aria-label="Admin" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:static md:border-0 md:pb-0">
-            <ul className="mx-auto grid max-w-md grid-cols-4 md:flex md:max-w-none md:gap-1">
+            <ul className="mx-auto grid max-w-md grid-cols-5 md:flex md:max-w-none md:gap-1">
                 {LINKS.map(({ href, label, Icon }) => {
                     const active = href === '/' ? pathname === '/' || pathname === '/admin' : pathname.startsWith(href);
                     return (

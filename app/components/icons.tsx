@@ -98,3 +98,6 @@ export const CalendarIcon = (props: IconProps) => (
 export const ListIcon = (props: IconProps) => (
     <svg {...stroke(props)}><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
 );
+export const ChartIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><path d="M4 20h16M6.5 16.5v-4M12 16.5v-12M17.5 16.5v-8" /></svg>
+);
