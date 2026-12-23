@@ -1,11 +1,54 @@
-import { DEPOSIT_CENTS, DEPOSIT_FLAT_NIGHTS, formatRM } from '../lib/pricing';
+import { DEPOSIT_CENTS, DEPOSIT_FLAT_NIGHTS, MAX_GUESTS, PRICE_PER_NIGHT_CENTS, formatRM } from '../lib/pricing';
 import type { policyLinks } from '../lib/policyLinks';
 
 type Section = [heading: string, text: string];
 type Policy = Record<'ms' | 'en', Section[]>;
 const deposit = formatRM(DEPOSIT_CENTS);
+const price = formatRM(PRICE_PER_NIGHT_CENTS);
 
 export const policies: Record<typeof policyLinks[number]['href'], Policy> = {
+    '/terms-and-conditions': {
+        ms: [
+            ['Tentang terma ini',
+                'Tuah Suci Enterprise mengendalikan Tuah Suci Homestay. Dengan membuat tempahan, anda bersetuju dengan terma ini bagi pihak semua tetamu dalam kumpulan anda.'],
+            ['Tempahan dan bayaran',
+                `Harga ialah ${price} semalam untuk satu rumah. Tempahan disahkan selepas kami menerima deposit. Deposit ialah ${deposit} untuk 1 hingga ${DEPOSIT_FLAT_NIGHTS} malam, dengan tambahan ${deposit} bagi setiap malam seterusnya, dan ditolak daripada jumlah harga. Baki perlu dijelaskan sebelum kunci diserahkan pada hari daftar masuk.`],
+            ['Pembatalan',
+                'Deposit tidak akan dikembalikan jika anda membatalkan tempahan. Pertukaran tarikh bergantung pada kekosongan dan perlu disahkan oleh kami. Baca Refund policy untuk maklumat lanjut.'],
+            ['Daftar masuk dan daftar keluar',
+                'Daftar masuk bermula pada 3.00 petang. Daftar keluar sebelum 12.00 tengah hari. Kami mungkin meminta kad pengenalan untuk mengesahkan identiti semasa daftar masuk.'],
+            ['Bilangan tetamu',
+                `Maksimum ${MAX_GUESTS} orang tetamu bagi setiap tempahan.`],
+            ['Peraturan rumah',
+                'Dilarang merokok. Haiwan peliharaan tidak dibenarkan. Parti dan majlis dibenarkan, tetapi hubungi kami melalui WhatsApp terlebih dahulu untuk berbincang.'],
+            ['Keselamatan kolam',
+                'Penggunaan kolam renang adalah atas risiko anda sendiri. Ibu bapa atau penjaga mesti sentiasa mengawasi kanak-kanak di kawasan kolam.'],
+            ['Kerosakan',
+                'Anda bertanggungjawab atas kerosakan atau kehilangan yang disebabkan oleh kumpulan anda. Caj bergantung pada kerosakan yang berlaku. Beritahu kami dengan segera jika ada barang yang rosak.'],
+            ['Undang-undang',
+                'Terma ini tertakluk kepada undang-undang Malaysia dan tidak mengehadkan hak anda yang dilindungi oleh undang-undang.'],
+        ],
+        en: [
+            ['About these terms',
+                'Tuah Suci Enterprise operates Tuah Suci Homestay. By making a booking, you accept these terms on behalf of everyone in your group.'],
+            ['Booking and payment',
+                `The price is ${price} per night for the whole house. Your booking is confirmed once we receive your deposit. The deposit is ${deposit} for 1 to ${DEPOSIT_FLAT_NIGHTS} nights, plus ${deposit} for each additional night, and counts towards the total price. The balance must be paid before we hand over the keys on check-in day.`],
+            ['Cancellations',
+                'Your deposit is non-refundable if you cancel. Date changes depend on availability and require our confirmation. See our Refund Policy for details.'],
+            ['Check-in and check-out',
+                'Check-in starts at 3.00 pm. Check-out is by 12.00 noon. We may ask for an identity card to verify your identity at check-in.'],
+            ['Number of guests',
+                `Each booking is limited to ${MAX_GUESTS} guests.`],
+            ['House rules',
+                'No smoking. No pets. Parties and events are allowed, but WhatsApp us first to discuss your plans.'],
+            ['Pool safety',
+                'You use the swimming pool at your own risk. Parents or guardians must supervise children in the pool area at all times.'],
+            ['Damage',
+                'You are responsible for damage or loss caused by your group. Charges depend on the damage. Tell us promptly if anything is broken.'],
+            ['Governing law',
+                'These terms are governed by the laws of Malaysia and do not limit any rights the law gives you.'],
+        ],
+    },
     '/refund-policy': {
         ms: [
             ['Jika anda membatalkan tempahan',

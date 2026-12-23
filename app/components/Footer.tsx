@@ -127,7 +127,8 @@ export default function Footer() {
                         <Link key={href} href={href} className="py-2 hover:text-white hover:underline">{label}</Link>
                     ))}
                 </nav>
-                © {currentYear} Tuah Suci Homestay. Hak cipta terpelihara.
+                <p>{BUSINESS.legalName} · No. pendaftaran SSM: {BUSINESS.registrationNo}</p>
+                <p className="mt-1">© {currentYear} Tuah Suci Homestay. Hak cipta terpelihara.</p>
             </div>
         </footer>
     );
