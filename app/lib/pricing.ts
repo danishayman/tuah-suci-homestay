@@ -1,6 +1,36 @@
 // Prices and dates shared by the server and the booking pages. Safe to import in the browser.
 
-export const PRICE_PER_NIGHT_CENTS = 35000; // RM350
+// Only used when the saved prices cannot be loaded for display. The real prices are set on
+// the admin page; load them with app/lib/prices.ts.
+export const DEFAULT_NIGHTLY_RATE_CENTS = 35000; // RM350
+
+/** A higher or lower rate for some nights. Both dates are nights charged at this rate. */
+export type SpecialRate = { label: string; firstNight: string; lastNight: string; nightlyRate: number };
+export type Pricing = { nightlyRate: number; specialRates: SpecialRate[] };
+export type QuoteLine = { label: string | null; nights: number; nightlyRate: number };
+
+const DAY_MS = 86_400_000;
+
+/** The price of a stay, night by night. The server and the booking pages both use this. */
+export function quoteStay(pricing: Pricing, checkIn: string, checkOut: string): { nights: number; totalCents: number; lines: QuoteLine[] } {
+    const lines: QuoteLine[] = [];
+    let nights = 0;
+    let totalCents = 0;
+    const end = Date.parse(`${checkOut}T00:00:00Z`);
+    for (let time = Date.parse(`${checkIn}T00:00:00Z`); time < end; time += DAY_MS) {
+        const night = new Date(time).toISOString().slice(0, 10);
+        const special = pricing.specialRates.find((rate) => night >= rate.firstNight && night <= rate.lastNight);
+        const nightlyRate = special?.nightlyRate ?? pricing.nightlyRate;
+        const label = special?.label ?? null;
+        nights += 1;
+        totalCents += nightlyRate;
+        const line = lines.find((item) => item.label === label && item.nightlyRate === nightlyRate);
+        if (line) line.nights += 1;
+        else lines.push({ label, nights: 1, nightlyRate });
+    }
+    return { nights, totalCents, lines };
+}
+
 export const MAX_GUESTS = 15;
 // The deposit is paid online when booking, non-refundable, and deducted from the total.
 // The balance can be paid online any time after the deposit, until check-out day.

@@ -3,6 +3,7 @@ import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBooking, settleBalance } from '@/app/lib/bookings';
 import { todayInMalaysia } from '@/app/lib/pricing';
 import { sendBalanceReminder, sendCheckInSummary } from '@/app/lib/notify';
+import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
 import { catchUpReceipts, type CatchUpResult } from '@/app/lib/receipt-catchup';
 
 /**
@@ -56,7 +57,7 @@ export async function GET(request: Request) {
                 console.error(`Booking ${booking.id}: could not check balance with CHIP`, settleError);
             }
 
-            if (booking.guest_email && booking.balance_status === 'unpaid' && !booking.balance_reminder_sent_at) {
+            if (ONLINE_BOOKING_ENABLED && booking.source !== 'whatsapp' && booking.guest_email && booking.balance_status === 'unpaid' && !booking.balance_reminder_sent_at) {
                 // Claim the reminder first so a repeated run cannot email twice.
                 const { data: claimed } = await db
                     .from('bookings')

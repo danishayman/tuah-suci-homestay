@@ -95,7 +95,7 @@ export async function buildBookingReport() {
         summary: [
             ['Tuah Suci Homestay', 'Booking report'],
             ['Last synced (MYT)', malaysiaTime(generatedAt)],
-            ['Website booking records', bookings.length],
+            ['Booking records', bookings.length],
             ['Confirmed bookings', confirmed],
             ['Upcoming check-ins', upcoming],
             ['Pending checkouts', awaitingPayment],
@@ -104,7 +104,7 @@ export async function buildBookingReport() {
             ['Balances received (RM)', balancesReceived / 100],
             ['Gross payments received (RM)', (depositsReceived + balancesReceived) / 100],
             ['Outstanding from confirmed bookings (RM)', outstanding / 100],
-            ['Coverage', 'Website bookings and recorded payments'],
+            ['Coverage', 'Website and admin-page bookings, and recorded payments'],
             ['Gross payments', 'Before refunds and processing fees'],
         ],
     };

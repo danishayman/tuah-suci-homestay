@@ -4,18 +4,20 @@ import { loadBookedNights } from "@/app/lib/bookedNights";
 import HoldNotice from "./HoldNotice";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { depositFor, formatRM, PRICE_PER_NIGHT_CENTS, todayInMalaysia } from "@/app/lib/pricing";
+import { depositFor, formatRM, quoteStay, todayInMalaysia } from "@/app/lib/pricing";
 import {
     addDaysIso, bookingHref, dayNumber, dayShort, longDate, nightsOf, SELECTION_EVENT, shortDate, type Selection,
 } from "@/app/lib/stayDates";
 import { ArrowRightIcon, WhatsAppIcon } from "./icons";
 import { WHATSAPP_URL } from "@/app/lib/content";
+import { usePricing } from "./PricingProvider";
 
 const STRIP_NIGHTS = 28;
 
 const subscribeNever = () => () => {};
 
 export default function BookingBox() {
+    const pricing = usePricing();
     // The page is built ahead of time, so "today" comes from the visitor's clock (null while prerendering).
     const today = useSyncExternalStore(subscribeNever, todayInMalaysia, () => null);
     const nights = useMemo(
@@ -66,7 +68,9 @@ export default function BookingBox() {
     };
 
     const count = selection ? nightsOf(selection) : 0;
-    const totalCents = count * PRICE_PER_NIGHT_CENTS;
+    const quote = selection ? quoteStay(pricing, selection.checkIn, selection.checkOut) : null;
+    const totalCents = quote?.totalCents ?? 0;
+    const specialLines = quote?.lines.filter((line) => line.label) ?? [];
     const depositCents = depositFor(count, totalCents);
     const inRange = (night: string) => Boolean(first && last && night >= first && night <= last);
 
@@ -74,7 +78,7 @@ export default function BookingBox() {
         <section id="tempah" aria-labelledby="tempah-heading" className="scroll-mt-20 rounded-2xl border border-line bg-white p-4 shadow-[0_14px_40px_-24px_rgba(34,41,46,0.45)] sm:p-5">
             <HoldNotice />
             <p className="text-sm font-semibold text-ink-muted">
-                <span className="font-playfair text-[26px] font-extrabold text-ink">{formatRM(PRICE_PER_NIGHT_CENTS)}</span> / malam · satu rumah
+                <span className="font-playfair text-[26px] font-extrabold text-ink">{formatRM(pricing.nightlyRate)}</span> / malam · satu rumah
             </p>
             <h2 id="tempah-heading" className="mt-3 text-base font-extrabold text-ink">Semak tarikh kosong</h2>
             <p className="mt-0.5 min-h-4 text-xs font-semibold text-ink-muted">
@@ -147,6 +151,11 @@ export default function BookingBox() {
                             <span>{shortDate(selection.checkIn)} – {shortDate(selection.checkOut)} · {count} malam</span>
                             <span className="font-extrabold text-ink">{formatRM(totalCents)}</span>
                         </div>
+                        {specialLines.map((line) => (
+                            <p key={line.label} className="mt-1 text-xs font-semibold text-ink-muted">
+                                Termasuk {line.nights} malam harga {line.label}, {formatRM(line.nightlyRate)} semalam.
+                            </p>
+                        ))}
                         <p className="mt-1 text-xs font-semibold text-ink-muted">Sahkan tempahan dengan deposit {formatRM(depositCents)}.</p>
                     </>
                 ) : (

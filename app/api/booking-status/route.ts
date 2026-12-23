@@ -6,12 +6,16 @@ import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/booking
 import { isBalanceWindowOpen } from '@/app/lib/pricing';
 import { getReceipts } from '@/app/lib/receipts';
 import { authorizedBookingAccess } from '@/app/lib/booking-access';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 
 // Returns the payment state only after checking the guest link or checkout cookie.
 export async function GET(request: Request) {
     try {
         const params = new URL(request.url).searchParams;
         const current = params.has('current');
+        if (current && !ONLINE_BOOKING_ENABLED) {
+            return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
+        }
         const reference = current ? (await cookies()).get(HOLD_COOKIE)?.value : params.get('id');
         const access = await authorizedBookingAccess(reference);
         if (current && !access) return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
@@ -38,7 +42,7 @@ export async function GET(request: Request) {
 
         const serverNow = Date.now();
         const expires = booking.pending_expires_at;
-        const hold = booking.payment_status === 'pending' && expires && Date.parse(expires) > serverNow && booking.checkout_url
+        const hold = ONLINE_BOOKING_ENABLED && booking.payment_status === 'pending' && expires && Date.parse(expires) > serverNow && booking.checkout_url
             ? { id, expires, serverNow, url: booking.checkout_url, start: booking.check_in, end: booking.check_out }
             : null;
         if (current) return NextResponse.json(hold, { headers: { 'Cache-Control': 'no-store' } });
@@ -64,6 +68,7 @@ export async function GET(request: Request) {
                 hold,
                 checkoutUrl: hold?.url ?? null,
                 balanceOpen:
+                    ONLINE_BOOKING_ENABLED &&
                     booking.payment_status === 'paid' &&
                     booking.balance_status === 'unpaid' &&
                     isBalanceWindowOpen(booking.check_out),
@@ -78,6 +83,10 @@ export async function GET(request: Request) {
 
 // Same private booking link as the status page. Never release a payable purchase locally.
 export async function POST(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     if (!request.headers.get('content-type')?.startsWith('application/json')) {
         return NextResponse.json(null, { status: 415 });
     }

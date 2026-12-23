@@ -89,3 +89,12 @@ export const LockIcon = (props: IconProps) => (
 export const CardIcon = (props: IconProps) => (
     <svg {...stroke(props)}><rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19M6.5 15h4" /></svg>
 );
+export const HomeIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" /></svg>
+);
+export const CalendarIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M8 3v4M16 3v4M3.5 10.5h17" /></svg>
+);
+export const ListIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /></svg>
+);

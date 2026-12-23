@@ -1,6 +1,6 @@
 // Invoices and receipts as plain data. The email, the printable page and the PDF all
 // render a DocumentView, so the three always show the same figures. No database here.
-import type { Booking } from './supabase';
+import type { Booking, PaymentMethod } from './supabase';
 import { formatDate } from './dateFormat';
 
 export type ReceiptKind = 'deposit' | 'balance';
@@ -89,6 +89,12 @@ const KIND_LABEL: Record<ReceiptKind, Label> = {
     balance: 'Booking balance',
 };
 
+const METHOD_LABEL: Record<PaymentMethod, Label> = {
+    chip: 'Online (CHIP)',
+    cash: 'Cash',
+    transfer: 'Bank transfer',
+};
+
 const COMPUTER_GENERATED = 'This is a computer-generated document. No signature is required.';
 
 const sortReceipts = (receipts: Receipt[]) =>
@@ -109,15 +115,18 @@ function stayFields(booking: Booking): Field[] {
 
 const party = (booking: Booking) => ({ name: booking.guest_name, email: booking.guest_email ?? '', phone: booking.guest_phone });
 
-const paymentRows = (receipts: Receipt[]) =>
+const paymentRows = (booking: Booking, receipts: Receipt[]) =>
     receipts.map((receipt) => ({
         receiptNo: receipt.receipt_no,
         date: formatPaidDay(receipt.paid_at),
-        description: receipt.kind === 'deposit' ? 'Deposit' : 'Balance',
+        description: receipt.amount >= booking.total_amount ? 'Full payment' : receipt.kind === 'deposit' ? 'Deposit' : 'Balance',
         amount: formatMoney(receipt.amount),
     }));
 
 const PAID_IN_FULL: Label = 'PAID IN FULL';
+
+// Guests who booked through WhatsApp have no online booking page to pay on.
+const paysOnline = (booking: Booking) => booking.source !== 'whatsapp';
 
 function requireInvoiceNo(booking: Booking): string {
     if (!booking.invoice_no) throw new Error(`Booking ${booking.id} has no invoice number yet`);
@@ -160,7 +169,7 @@ export function invoiceView(booking: Booking, receipts: Receipt[]): DocumentView
         ],
         totals: [{ label: 'Total', value: formatMoney(booking.total_amount), strong: true }],
         paymentsLabel: 'Payments received',
-        payments: paymentRows(paid),
+        payments: paymentRows(booking, paid),
         summaryLabel: 'Summary',
         summary: [
             { label: 'Amount paid', value: formatMoney(paidTotal) },
@@ -173,7 +182,7 @@ export function invoiceView(booking: Booking, receipts: Receipt[]): DocumentView
         notes: [
             ...(outstanding > 0
                 ? [
-                      `The balance of ${formatMoney(outstanding)} can be paid online at any time, and is due on check-in day (${formatDay(booking.check_in)}) before collecting the keys.`,
+                      `The balance of ${formatMoney(outstanding)} ${paysOnline(booking) ? 'can be paid online at any time, and is due' : 'is due'} on check-in day (${formatDay(booking.check_in)}) before collecting the keys.`,
                       'The deposit is non-refundable if the booking is cancelled.',
                   ]
                 : []),
@@ -189,7 +198,7 @@ export function receiptView(booking: Booking, receipt: Receipt, receipts: Receip
     const upTo = all.slice(0, all.findIndex((r) => r.receipt_no === receipt.receipt_no) + 1);
     const paidTotal = upTo.reduce((sum, r) => sum + r.amount, 0);
     const outstanding = Math.max(0, booking.total_amount - paidTotal);
-    const label = KIND_LABEL[receipt.kind];
+    const label = receipt.amount >= booking.total_amount ? 'Full payment' : KIND_LABEL[receipt.kind];
 
     return {
         type: 'receipt',
@@ -200,7 +209,7 @@ export function receiptView(booking: Booking, receipt: Receipt, receipts: Receip
             { label: 'Receipt no.', value: receipt.receipt_no, strong: true },
             { label: 'Payment date', value: formatDateTime(receipt.paid_at) },
             { label: 'Invoice no.', value: invoiceNo },
-            { label: 'Payment method', value: 'Online (CHIP)' },
+            { label: 'Payment method', value: METHOD_LABEL[(receipt.kind === 'deposit' ? booking.deposit_method : booking.balance_method) ?? 'chip'] },
             ...(receipt.payment_ref
                 ? [{ label: 'Payment reference', value: receipt.payment_ref }]
                 : []),
@@ -219,7 +228,7 @@ export function receiptView(booking: Booking, receipt: Receipt, receipts: Receip
         ],
         totals: [{ label: 'Amount received', value: formatMoney(receipt.amount), strong: true }],
         paymentsLabel: 'Payments received',
-        payments: paymentRows(upTo),
+        payments: paymentRows(booking, upTo),
         summaryLabel: 'Invoice summary',
         summary: [
             { label: 'Invoice total', value: formatMoney(booking.total_amount) },
@@ -232,7 +241,7 @@ export function receiptView(booking: Booking, receipt: Receipt, receipts: Receip
                 : { label: 'DEPOSIT RECEIVED', paid: false },
         notes: [
             ...(outstanding > 0
-                ? [`The balance of ${formatMoney(outstanding)} can be paid online at any time, and is due on check-in day (${formatDay(booking.check_in)}).`]
+                ? [`The balance of ${formatMoney(outstanding)} ${paysOnline(booking) ? 'can be paid online at any time, and is due' : 'is due'} on check-in day (${formatDay(booking.check_in)}).`]
                 : []),
             'Thank you for your booking.',
             COMPUTER_GENERATED,

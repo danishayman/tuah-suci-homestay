@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { startBalancePayment } from '@/app/lib/bookings';
 import { authorizedBookingAccess, issueBookingSession, setBookingSession } from '@/app/lib/booking-access';
@@ -12,6 +13,10 @@ const REFUSALS = {
 
 // Starts or resumes the online balance payment with an authenticated guest link.
 export async function POST(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
         return NextResponse.json(null, { status: 415 });
     }

@@ -18,16 +18,23 @@ function calendarClient() {
 }
 
 export type BlockedEvent = {
+    id: string;
+    /** Private: may hold guest details. Never send it to a public page. */
+    title: string;
+    madeByAdmin: boolean;
     start: { dateTime?: string; date?: string };
     end: { dateTime?: string; date?: string };
 };
+
+// Marks dates closed from the admin page.
+const ADMIN_BLOCK = 'tuahSuciAdminBlock';
 
 function isBookingEvent(summary?: string | null) {
     const upper = (summary || '').toUpperCase();
     return upper.includes('BOOKED') || upper.includes('TEMPAHAN');
 }
 
-/** Calendar events that block dates, with every detail except the times stripped. */
+/** Calendar events that block dates. */
 export async function listBlockedEvents(timeMin: string, timeMax?: string): Promise<BlockedEvent[]> {
     const calendarId = process.env.GOOGLE_CALENDAR_ID;
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID is not set');
@@ -44,11 +51,14 @@ export async function listBlockedEvents(timeMin: string, timeMax?: string): Prom
             singleEvents: true,
             orderBy: 'startTime',
             maxResults: 250,
-            fields: 'nextPageToken,items(summary,start(date,dateTime),end(date,dateTime))',
+            fields: 'nextPageToken,items(id,summary,extendedProperties/private,start(date,dateTime),end(date,dateTime))',
         }, { timeout: 5000 });
         for (const event of data.items ?? []) {
             if (!isBookingEvent(event.summary)) continue;
             blocked.push({
+                id: event.id ?? '',
+                title: event.summary ?? '',
+                madeByAdmin: event.extendedProperties?.private?.[ADMIN_BLOCK] === '1',
                 start: { dateTime: event.start?.dateTime ?? undefined, date: event.start?.date ?? undefined },
                 end: { dateTime: event.end?.dateTime ?? undefined, date: event.end?.date ?? undefined },
             });
@@ -66,8 +76,8 @@ function toLocalDate(point: { dateTime?: string; date?: string }): string | null
     return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date(point.dateTime));
 }
 
-/** True when a manually-entered calendar event blocks any night of [checkIn, checkOut). */
-export async function findCalendarBlocks(checkIn: string, checkOut: string) {
+/** Events blocking any night of [checkIn, checkOut), as Malaysia dates. Admin page only: titles are private. */
+export async function listCalendarEntries(checkIn: string, checkOut: string) {
     const events = await listBlockedEvents(
         new Date(`${checkIn}T00:00:00+08:00`).toISOString(),
         new Date(`${checkOut}T00:00:00+08:00`).toISOString()
@@ -75,8 +85,15 @@ export async function findCalendarBlocks(checkIn: string, checkOut: string) {
     return events.flatMap((event) => {
         const start = toLocalDate(event.start);
         const end = toLocalDate(event.end);
-        return start && end && start < checkOut && end > checkIn ? [{ checkIn: start, checkOut: end }] : [];
+        return start && end && start < checkOut && end > checkIn
+            ? [{ id: event.id, title: event.title, madeByAdmin: event.madeByAdmin, checkIn: start, checkOut: end }]
+            : [];
     });
+}
+
+/** Dates blocked in the calendar, with no event details. */
+export async function findCalendarBlocks(checkIn: string, checkOut: string) {
+    return (await listCalendarEntries(checkIn, checkOut)).map((entry) => ({ checkIn: entry.checkIn, checkOut: entry.checkOut }));
 }
 
 export async function isBlockedInCalendar(checkIn: string, checkOut: string): Promise<boolean> {
@@ -94,40 +111,86 @@ function balanceLine(booking: Booking): string {
         : `Balance: RM${balance.toFixed(2)} (unpaid, due before key collection on check-in day)`;
 }
 
-/** Adds the paid booking to the calendar as an all-day event. Returns the event id. */
-export async function createBookingEvent(booking: Booking): Promise<string> {
+/** The booking as an all-day event. */
+function bookingEventBody(booking: Booking) {
+    const fullPaid = booking.balance_status === 'paid' ? FULL_PAID : '';
+    return {
+        summary: `BOOKED - ${booking.guest_name} (${booking.guest_count} pax)${fullPaid}`,
+        description: [
+            `Name: ${booking.guest_name}`,
+            `Phone: ${booking.guest_phone}`,
+            ...(booking.guest_email ? [`Email: ${booking.guest_email}`] : []),
+            `Guests: ${booking.guest_count}`,
+            `Nights: ${booking.total_nights}`,
+            `Total: RM${(booking.total_amount / 100).toFixed(2)}`,
+            ...(booking.deposit_amount > 0 ? [`Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (paid)`] : ['Deposit: none yet']),
+            balanceLine(booking),
+            `Booking ID: ${booking.id}`,
+        ].join('\n'),
+        // All-day events use an exclusive end date, so checkout day stays free.
+        start: { date: booking.check_in },
+        end: { date: booking.check_out },
+    };
+}
+
+const errorStatus = (error: unknown) =>
+    Number((error as { code?: number }).code ?? (error as { status?: number }).status);
+
+function requireCalendarId() {
     const calendarId = process.env.GOOGLE_CALENDAR_ID;
     if (!calendarId) throw new Error('GOOGLE_CALENDAR_ID is not set');
+    return calendarId;
+}
 
+/** Adds the paid booking to the calendar as an all-day event. Returns the event id. */
+export async function createBookingEvent(booking: Booking): Promise<string> {
+    const calendarId = requireCalendarId();
     // Deterministic id (hex is valid base32hex) so a repeated call cannot create a duplicate.
     const eventId = booking.id.replace(/-/g, '');
     try {
         await calendarClient().events.insert({
             calendarId,
-            requestBody: {
-                id: eventId,
-                summary: `BOOKED - ${booking.guest_name} (${booking.guest_count} pax)`,
-                description: [
-                    `Name: ${booking.guest_name}`,
-                    `Phone: ${booking.guest_phone}`,
-                    ...(booking.guest_email ? [`Email: ${booking.guest_email}`] : []),
-                    `Guests: ${booking.guest_count}`,
-                    `Nights: ${booking.total_nights}`,
-                    `Total: RM${(booking.total_amount / 100).toFixed(2)}`,
-                    `Deposit: RM${(booking.deposit_amount / 100).toFixed(2)} (paid)`,
-                    balanceLine(booking),
-                    `Booking ID: ${booking.id}`,
-                ].join('\n'),
-                // All-day events use an exclusive end date, so checkout day stays free.
-                start: { date: booking.check_in },
-                end: { date: booking.check_out },
-            },
+            requestBody: { id: eventId, ...bookingEventBody(booking) },
         });
     } catch (error) {
-        const status = (error as { code?: number; status?: number }).code ?? (error as { status?: number }).status;
-        if (status !== 409) throw error; // 409 = event already exists
+        if (errorStatus(error) !== 409) throw error; // 409 = event already exists
     }
     return eventId;
+}
+
+/** Rewrites the booking's event after its dates or payments change on the admin page. */
+export async function updateBookingEvent(booking: Booking): Promise<string> {
+    if (!booking.calendar_event_id) return createBookingEvent(booking);
+    await calendarClient().events.patch({
+        calendarId: requireCalendarId(),
+        eventId: booking.calendar_event_id,
+        // 'confirmed' also brings back an event that was deleted by hand.
+        requestBody: { ...bookingEventBody(booking), status: 'confirmed' },
+    });
+    return booking.calendar_event_id;
+}
+
+/** Closes nights for personal use. BOOKED in the title is what blocks the dates on the website. */
+export async function createAdminBlock(checkIn: string, checkOut: string, note: string): Promise<void> {
+    await calendarClient().events.insert({
+        calendarId: requireCalendarId(),
+        requestBody: {
+            summary: `BOOKED - ${note || 'Personal use'}`,
+            description: 'Closed from the admin page.',
+            extendedProperties: { private: { [ADMIN_BLOCK]: '1' } },
+            start: { date: checkIn },
+            end: { date: checkOut },
+        },
+    });
+}
+
+/** Deletes a calendar entry. Google keeps it in the calendar's bin for 30 days. */
+export async function deleteCalendarEntry(eventId: string): Promise<void> {
+    try {
+        await calendarClient().events.delete({ calendarId: requireCalendarId(), eventId, sendUpdates: 'none' });
+    } catch (error) {
+        if (![404, 410].includes(errorStatus(error))) throw error; // already gone
+    }
 }
 
 /** Marks the balance as paid on the booking's calendar event. */

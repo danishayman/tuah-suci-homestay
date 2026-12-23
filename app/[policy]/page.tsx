@@ -3,11 +3,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { BUSINESS, whatsAppUrl } from '../lib/business';
 import { policyLinks } from '../lib/policyLinks';
-import { policies } from './content';
+import { getDisplayPricing } from '../lib/prices';
+import { policiesFor } from './content';
 
 type Props = { params: Promise<{ policy: string }> };
 
 export const dynamicParams = false;
+// Rebuilt when a price changes on the admin page, and hourly in case the prices could not be loaded.
+export const revalidate = 3600;
 
 export function generateStaticParams() {
     return policyLinks.map(({ href }) => ({ policy: href.slice(1) }));
@@ -17,7 +20,7 @@ async function getPolicy({ params }: Props) {
     const { policy } = await params;
     const link = policyLinks.find(({ href }) => href === '/' + policy);
     if (!link) notFound();
-    return { ...link, content: policies[link.href] };
+    return { ...link, content: policiesFor(await getDisplayPricing())[link.href] };
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {

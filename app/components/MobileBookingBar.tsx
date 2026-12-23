@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { formatRM, PRICE_PER_NIGHT_CENTS } from "@/app/lib/pricing";
+import { formatRM, quoteStay } from "@/app/lib/pricing";
 import { bookingHref, nightsOf, SELECTION_EVENT, shortDate, type Selection } from "@/app/lib/stayDates";
 import { WHATSAPP_URL } from "@/app/lib/content";
 import { WhatsAppIcon } from "./icons";
+import { usePricing } from "./PricingProvider";
 
 /** Phones only: price and the booking button stay at the bottom of the screen the whole visit. */
 export default function MobileBookingBar() {
+    const pricing = usePricing();
     const [selection, setSelection] = useState<Selection | null>(null);
 
     useEffect(() => {
@@ -29,13 +31,13 @@ export default function MobileBookingBar() {
                                 {shortDate(selection.checkIn)} – {shortDate(selection.checkOut)}
                             </p>
                             <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">
-                                {nights} malam · {formatRM(nights * PRICE_PER_NIGHT_CENTS)}
+                                {nights} malam · {formatRM(quoteStay(pricing, selection.checkIn, selection.checkOut).totalCents)}
                             </p>
                         </>
                     ) : (
                         <>
                             <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">
-                                <span className="font-playfair text-lg font-extrabold text-ink">{formatRM(PRICE_PER_NIGHT_CENTS)}</span> / malam
+                                <span className="font-playfair text-lg font-extrabold text-ink">{formatRM(pricing.nightlyRate)}</span> / malam
                             </p>
                             <p className="whitespace-nowrap text-xs font-semibold text-ink-muted">Deposit dari RM50</p>
                         </>

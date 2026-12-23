@@ -19,6 +19,8 @@ export function getSupabase(): SupabaseClient {
 // Deposit and date hold. 'paid' = deposit paid, dates secured.
 export type PaymentStatus = 'pending' | 'paid' | 'expired' | 'cancelled' | 'refund_needed';
 export type BalanceStatus = 'unpaid' | 'paid';
+// 'chip' is paid online. The others are recorded by hand on the admin page.
+export type PaymentMethod = 'chip' | 'cash' | 'transfer';
 
 // Booking type matching the Supabase schema
 export type Booking = {
@@ -27,7 +29,7 @@ export type Booking = {
     guest_name: string;
     guest_phone: string;
     guest_email: string | null;
-    guest_ic: string;
+    guest_ic: string | null;
     guest_count: number;
     check_in: string;
     check_out: string;
@@ -50,6 +52,11 @@ export type Booking = {
     invoice_issued_at: string | null;
     created_at: string;
     updated_at: string;
+    is_test: boolean;
+    source: 'website' | 'whatsapp';
+    deposit_method: PaymentMethod;
+    balance_method: PaymentMethod;
+    admin_note: string | null;
 };
 
 // The only booking fields that are safe to send to the browser.

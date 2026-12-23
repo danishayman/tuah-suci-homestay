@@ -7,6 +7,7 @@ import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
 import { renderDocumentPdf } from './receipt-pdf';
 import { getReceipts } from './receipts';
+import { ONLINE_BOOKING_ENABLED } from './booking-mode';
 
 const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
 
@@ -133,7 +134,9 @@ function confirmationWhatsApp(booking: Booking): string {
         ...(balance > 0
             ? [
                   '',
-                  `Baki ${money(balance)} boleh dibayar online sebelum pengambilan kunci melalui halaman tempahan anda.`,
+                  ONLINE_BOOKING_ENABLED
+                      ? `Baki ${money(balance)} boleh dibayar online sebelum pengambilan kunci melalui halaman tempahan anda.`
+                      : `Baki ${money(balance)} perlu dijelaskan sebelum pengambilan kunci. Hubungi kami melalui WhatsApp untuk uruskan bayaran.`,
               ]
             : []),
         '',
@@ -147,7 +150,9 @@ function balanceWhatsApp(booking: Booking): string {
     return [
         `Salam ${booking.guest_name}! 😊 Selamat datang ke Tuah Suci Homestay.`,
         '',
-        `Boleh bayar baki ${money(balanceDue(booking))} melalui halaman tempahan sebelum ambil kunci.`,
+        ONLINE_BOOKING_ENABLED && booking.source !== 'whatsapp'
+            ? `Boleh bayar baki ${money(balanceDue(booking))} melalui halaman tempahan sebelum ambil kunci.`
+            : `Baki ${money(balanceDue(booking))} perlu dijelaskan sebelum ambil kunci. Sila balas mesej ini untuk uruskan bayaran.`,
         '',
         'Terima kasih,',
         'Hadi',
@@ -243,10 +248,11 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
 <p>Thank you for booking Tuah Suci Homestay. We have received your deposit and your dates are secured. Your receipt and invoice will follow in a separate email.</p>
 ${detailsTable(rows)}
 ${
-    balance > 0
+    balance > 0 && ONLINE_BOOKING_ENABLED
         ? `<p>The <strong>balance of ${money(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDate(booking.check_in)}</strong>). You can pay it now if you like, or on check-in day. Paying early is optional.</p>
 ${payButton(booking, `Pay balance ${money(balance)} (optional)`)}`
-        : payButton(booking, 'View my booking')
+        : `${balance > 0 ? `<p>Please contact us on WhatsApp about the remaining <strong>${money(balance)}</strong>.</p>` : ''}
+${payButton(booking, 'View my booking')}`
 }
 ${CONTACT_HTML}
 </div>`,

@@ -14,7 +14,8 @@ export type { Receipt, ReceiptKind } from './documents';
 export async function issueReceipt(booking: Booking, kind: ReceiptKind): Promise<{ receipt: Receipt; booking: Booking }> {
     const paidAt = kind === 'deposit' ? booking.paid_at : booking.balance_paid_at;
     const amount = kind === 'deposit' ? booking.deposit_amount : balanceDue(booking);
-    const paymentRef = kind === 'deposit' ? booking.payment_ref : booking.balance_chip_purchase_id;
+    const method = kind === 'deposit' ? booking.deposit_method : booking.balance_method;
+    const paymentRef = method !== 'chip' ? null : kind === 'deposit' ? booking.payment_ref : booking.balance_chip_purchase_id;
     if (!paidAt || amount <= 0) {
         throw new Error(`Booking ${booking.id}: no ${kind} payment to issue a receipt for`);
     }

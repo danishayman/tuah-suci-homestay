@@ -3,8 +3,13 @@ import { findActiveBookings } from '@/app/lib/bookings';
 import { findCalendarBlocks } from '@/app/lib/calendar';
 import { isAvailabilityWindow } from '@/app/lib/dateFormat';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 
 export async function GET(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     try {
         const { searchParams } = new URL(request.url);
         const checkIn = searchParams.get('checkIn');

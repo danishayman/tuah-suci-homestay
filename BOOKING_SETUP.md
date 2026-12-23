@@ -1,5 +1,17 @@
 # Booking, payment and notification setup
 
+## WhatsApp-only mode
+
+Online booking is off by default. In this mode, guests can browse the site and use WhatsApp to request a booking. Checkout, online balance payments, and public availability checks are paused. Existing guests can still open their booking details and receipts, and CHIP callbacks can still reconcile purchases already in progress.
+
+Once CHIP has activated the production account:
+
+1. Confirm the production CHIP credentials and booking setup below.
+2. Set `NEXT_PUBLIC_ONLINE_BOOKING_ENABLED=true` for Production in the Vercel project's environment variables.
+3. Redeploy Production to apply the setting. The booking calendar, checkout and balance payments return together.
+
+To pause online booking again, remove the variable or set it to `false`, then redeploy. For local development, set it in `.env.local` and restart the dev server.
+
 ## How it works
 
 Guests pay in two parts, both online through CHIP:
@@ -18,9 +30,30 @@ Guests pay in two parts, both online through CHIP:
 5. **Check-in morning, 8am Malaysia time** (`/api/cron/checkin-reminders`, scheduled in `vercel.json`): guests who supplied an email address get a link to pay the balance. Telegram still lists all check-ins and their payment status.
 6. The **Bayar Baki** button is available after the deposit settles and through check-out day. After CHIP confirms the balance, the booking displays **Bayaran Penuh Diterima**, the calendar displays **FULL PAID**, and the final receipt is available online and by email when supplied. The owner can send a WhatsApp reminder from Telegram.
 
+## Admin page
+
+`https://admin.tuahsucihomestay.com` shows bookings, closes dates and changes prices. It is part of this project: `proxy.ts` sends that address to the pages in `app/admin`, and the main site answers 404 for them.
+
+**Set up once, in this order:**
+
+1. Run [migration-admin.sql](supabase/migration-admin.sql) in the Supabase SQL Editor. Do this **before deploying**: checkout now reads its prices from the database. It keeps the RM350 rate and does not change existing bookings.
+2. In Vercel, set `ADMIN_EMAILS` for Production to the people who may log in, separated by commas. Login codes are sent with the existing `RESEND_API_KEY` and `EMAIL_FROM`.
+3. Deploy, then add `admin.tuahsucihomestay.com` under the Vercel project's **Settings > Domains**.
+
+**Good to know:**
+
+- Login codes last 10 minutes and work once, in the browser that asked for them. A login lasts 30 days. Remove an email from `ADMIN_EMAILS` and redeploy to lock that person out.
+- Closing dates adds a `BOOKED - ...` event to Google Calendar. Blocking dates directly in Google Calendar still works. To turn a hand-made entry into a booking, open it on the Calendar page and choose **Add guest details**.
+- Cash and transfer payments get the same numbered invoice and receipts as online ones, and cannot be undone on the admin page. The first payment can be any amount; the second settles the whole balance.
+- Recording a payment, changing a price or cancelling first closes the guest's open CHIP payment page, so they cannot pay twice.
+- Cancelling never sends money. Refund in the CHIP portal or by hand.
+- Price changes apply to new bookings only. The deposit rule is still `depositFor()` in `app/lib/pricing.ts`.
+- Every change is listed under **Activity** with the email of the person who made it.
+- Locally, open `http://admin.localhost:3000` and set `ADMIN_EMAILS` in `.env.local`.
+
 ## Booking security update
 
-Apply or rerun [migration-booking-security.sql](supabase/migration-booking-security.sql) on existing databases before deploying. The new schema already includes it. Configure `BOOKING_ACCESS_SECRET` before deploying and keep it stable across instances. If you use custom request logging, redact `Cookie` and `Set-Cookie`.
+Apply or rerun [migration-booking-security.sql](supabase/migration-booking-security.sql) on existing databases before deploying. The new schema already includes it. Booking cookies use `BOOKING_ACCESS_SECRET` when configured and otherwise use a separate signing key derived from `SUPABASE_SERVICE_ROLE_KEY`. Keep the active signing configuration stable across instances. If you use custom request logging, redact `Cookie` and `Set-Cookie`.
 
 The UUID in booking and receipt URLs is a public reference. The browser that started checkout can open the booking and download documents using its HTTP-only cookie. The cookie lasts through 30 days after checkout, with a 365-day maximum per issuance. Guests who switch browsers or clear cookies can contact the owner through WhatsApp. Guests who provided email can open their PDF attachments on any device.
 
@@ -69,7 +102,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `NEXT_PUBLIC_BASE_URL` | Use `https://tuahsucihomestay.com` in production and `http://localhost:3000` locally. This controls payment callbacks, redirects and document links. |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase > Project Settings > API (already set) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API keys > `service_role` / secret key. **Server only, never prefix with `NEXT_PUBLIC_`.** |
-| `BOOKING_ACCESS_SECRET` | Generate 32 random bytes as hex with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set it server-side. Changing it invalidates existing guest browser sessions. |
+| `BOOKING_ACCESS_SECRET` | Optional dedicated signing secret. Generate 32 random bytes as hex with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Set it server-side. Changing the active signing key invalidates existing guest browser sessions. |
 | `CHIP_SECRET_KEY` | CHIP merchant portal > Developers > API keys. Use the test key first. |
 | `CHIP_BRAND_ID` | CHIP merchant portal > Developers > Brands |
 | `GOOGLE_CLIENT_EMAIL`, `GOOGLE_PRIVATE_KEY`, `GOOGLE_CALENDAR_ID` | Already set (see `GOOGLE_CALENDAR_SETUP.md`) |
@@ -79,6 +112,7 @@ Add these to `.env.local` and to the Vercel project settings.
 | `EMAIL_FROM` | `Tuah Suci Homestay <booking@tuahsucihomestay.com>` after verifying the domain in Resend. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional override for the public contact and Reply-To address for guest email. Defaults to `support@tuahsucihomestay.com`. |
 | `OWNER_EMAIL` | Optional separate copy of the payment documents, without the guest access link. Keep this server-side. |
+| `ADMIN_EMAILS` | Emails allowed to log in to the admin page, separated by commas. Server only. |
 | `CRON_SECRET` | Any long random string (e.g. from a password generator). Vercel sends it to the check-in reminder job; without it the job refuses to run. Set it in Vercel only. |
 
 `NEXT_PUBLIC_SUPABASE_ANON_KEY` is not used and can be removed.
@@ -136,5 +170,5 @@ curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/che
 ## Things you handle by hand
 
 - **A guest who has not paid the balance:** do not hand over the keys. The morning Telegram list shows their phone number. After check-out day the online button closes and their page asks them to contact you on WhatsApp.
-- **`refund_needed` bookings:** if a payment lands after the hold ended and someone else has taken the dates, you get a Telegram alert and the booking is marked `refund_needed`. Refund it from the CHIP portal.
-- **Confirmed-stay cancellations** are handled by the host. If a balance checkout exists, reconcile or close it with CHIP first. Set the booking's `payment_status` to `cancelled` in Supabase, then remove the corresponding calendar block. Keep the payment and receipt records and apply the refund policy to any amounts already paid.
+- **`refund_needed` bookings:** if a payment lands after the hold ended and someone else has taken the dates, you get a Telegram alert and the booking is marked `refund_needed`. Refund it from the CHIP portal, then mark it as refunded on the admin page.
+- **Confirmed-stay cancellations** are handled by the host. Use **Cancel booking** on the admin page, which closes the balance checkout, frees the dates and keeps the payment records. Apply the refund policy to any amounts already paid.

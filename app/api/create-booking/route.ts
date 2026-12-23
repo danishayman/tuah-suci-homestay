@@ -8,12 +8,13 @@ import {
     findActiveBookings,
     releaseStaleHolds,
     MAX_NIGHTS,
-    PRICE_PER_NIGHT_CENTS,
 } from '@/app/lib/bookings';
 import { bookingStatusUrl, chipCallbackUrl } from '@/app/lib/site';
 import { INITIAL_BOOKING_ACCESS_VERSION, issueBookingSession, setBookingSession } from '@/app/lib/booking-access';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
-import { MAX_GUESTS, todayInMalaysia } from '@/app/lib/pricing';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { MAX_GUESTS, quoteStay, todayInMalaysia } from '@/app/lib/pricing';
+import { getPricing } from '@/app/lib/prices';
 import { formatDate, parseIsoDate } from '@/app/lib/dateFormat';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
@@ -21,6 +22,10 @@ const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
+    if (!ONLINE_BOOKING_ENABLED) {
+        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
+    }
+
     try {
         const body = await request.json();
         const guestName = String(body.guestName ?? '').trim();
@@ -68,7 +73,11 @@ export async function POST(request: Request) {
         if (totalNights > MAX_NIGHTS) {
             return fail(`Boleh tempah sampai ${MAX_NIGHTS} malam.`, 400);
         }
-        const totalAmountCents = totalNights * PRICE_PER_NIGHT_CENTS;
+        const totalAmountCents = quoteStay(await getPricing(), checkIn, checkOut).totalCents;
+        // The page may have been open since before a price change. Never charge a price the guest has not seen.
+        if (body.expectedTotalCents !== undefined && body.expectedTotalCents !== totalAmountCents) {
+            return fail('Harga untuk tarikh ni baru dikemas kini. Muat semula halaman untuk tengok harga terkini.', 412);
+        }
         // Only the deposit is charged now; the balance can be paid online any time up to check-out day.
         const depositCents = depositFor(totalNights, totalAmountCents);
 

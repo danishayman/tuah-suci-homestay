@@ -12,10 +12,21 @@ type BookingAccess = Pick<Booking, 'id' | 'access_version'>;
 
 function signingSecret() {
     const secret = process.env.BOOKING_ACCESS_SECRET;
-    if (!secret || !/^[0-9a-f]{64}$/i.test(secret)) {
-        throw new Error('BOOKING_ACCESS_SECRET must be 32 random bytes encoded as hex');
+    if (secret !== undefined) {
+        if (!/^[0-9a-f]{64}$/i.test(secret)) {
+            throw new Error('BOOKING_ACCESS_SECRET must be 32 random bytes encoded as hex');
+        }
+        return Buffer.from(secret, 'hex');
     }
-    return Buffer.from(secret, 'hex');
+    // The database service credential is already trusted with every booking. Derive
+    // a separate signing key so its raw value is never used to sign browser cookies.
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!serviceKey || serviceKey.length < 32) {
+        throw new Error('A booking signing secret or Supabase service role key is required');
+    }
+    return createHmac('sha256', serviceKey)
+        .update('tuah-suci-homestay:booking-cookie-signing:v1')
+        .digest();
 }
 
 function sign(id: string, expiry: string, version?: number) {

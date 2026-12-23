@@ -8,9 +8,11 @@ import HoldNotice from '@/app/components/HoldNotice';
 import { loadBookedNights } from "@/app/lib/bookedNights";
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
-import { depositFor, MAX_GUESTS, PRICE_PER_NIGHT_CENTS } from '@/app/lib/pricing';
+import { usePricing } from '@/app/components/PricingProvider';
+import { depositFor, formatRM, MAX_GUESTS, quoteStay } from '@/app/lib/pricing';
+import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { WHATSAPP_URL } from '@/app/lib/content';
 
-const PRICE_PER_NIGHT = PRICE_PER_NIGHT_CENTS / 100;
 // Mirrors MAX_NIGHTS in app/lib/bookings.ts,
 // so guests hear about a limit while choosing dates rather than after they press Pay.
 const MAX_NIGHTS = 30;
@@ -73,6 +75,26 @@ const inputClass = (invalid: boolean) => `${inputBase} ${invalid
     : 'border-field focus:border-brand focus:ring-brand/20'}`;
 
 export default function BookingPage() {
+    if (ONLINE_BOOKING_ENABLED) return <BookingForm />;
+
+    return (
+        <main className="flex min-h-screen items-center justify-center bg-cream px-4 py-12">
+            <section className="w-full max-w-md rounded-2xl border border-line bg-white p-6">
+                <h1 className="font-playfair text-2xl font-extrabold text-ink">Tempahan melalui WhatsApp</h1>
+                <p className="mt-3 text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-brand px-4 py-2.5 font-bold text-white hover:bg-brand-deep">
+                        WhatsApp Kami
+                    </a>
+                    <Link href="/" className="font-semibold text-brand underline underline-offset-4">Kembali ke laman utama</Link>
+                </div>
+            </section>
+        </main>
+    );
+}
+
+function BookingForm() {
+    const pricing = usePricing();
     const [currentStep, setCurrentStep] = useState(1);
     const stepHeadingRef = useRef<HTMLHeadingElement>(null);
     const hasChangedStep = useRef(false);
@@ -133,7 +155,12 @@ export default function BookingPage() {
     const totalNights = selectedCheckIn && selectedCheckOut
         ? differenceInCalendarDays(selectedCheckOut, selectedCheckIn)
         : 0;
-    const totalAmount = totalNights * PRICE_PER_NIGHT;
+    const quote = selectedCheckIn && selectedCheckOut
+        ? quoteStay(pricing, format(selectedCheckIn, 'yyyy-MM-dd'), format(selectedCheckOut, 'yyyy-MM-dd'))
+        : null;
+    const totalAmount = (quote?.totalCents ?? 0) / 100;
+    const priceLines = quote?.lines.map(line =>
+        `${line.nights} malam × ${formatRM(line.nightlyRate)}${line.label ? ` (${line.label})` : ''}`) ?? [];
     // Shown to the guest only; the server computes the amount it charges with the same rule.
     const depositAmount = depositFor(totalNights, totalAmount * 100) / 100;
     const balanceAmount = totalAmount - depositAmount;
@@ -330,6 +357,7 @@ export default function BookingPage() {
                     guestCount: Number(guestCount),
                     checkIn: format(selectedCheckIn, 'yyyy-MM-dd'),
                     checkOut: format(selectedCheckOut, 'yyyy-MM-dd'),
+                    expectedTotalCents: quote?.totalCents,
                 }),
             });
         } catch {
@@ -365,7 +393,7 @@ export default function BookingPage() {
             return;
         }
 
-        window.location.href = data.paymentUrl;
+        window.location.assign(data.paymentUrl);
     };
 
     const weekDays = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
@@ -583,7 +611,7 @@ export default function BookingPage() {
                         <div className="text-center mb-8">
                             <h1 ref={stepHeadingRef} tabIndex={-1} className="text-3xl md:text-4xl font-playfair font-extrabold text-ink outline-none">Pilih Tarikh</h1>
                             <p className="text-ink-muted font-montserrat mt-2">Pilih tarikh check-in dan check-out</p>
-                            <p className="text-brand font-montserrat font-semibold mt-1">RM350 semalam</p>
+                            <p className="text-brand font-montserrat font-semibold mt-1">{formatRM(pricing.nightlyRate)} semalam</p>
                         </div>
 
                         {/* Both fields use the same availability-aware calendar. */}
@@ -627,10 +655,10 @@ export default function BookingPage() {
                             {/* Price summary */}
                             {totalNights > 0 && (
                                 <div className="mt-4 pt-4 border-t border-line flex flex-wrap justify-between items-center gap-2">
-                                    <span className="text-ink-muted font-montserrat">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
-                                    <span className="text-2xl font-playfair font-bold text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
+                                    <span className="text-ink-muted font-montserrat">{priceLines.map(line => <span key={line} className="block">{line}</span>)}</span>
+                                    <span className="text-2xl font-playfair font-bold text-ink">{formatRM(Math.round(totalAmount * 100))}</span>
                                     <span className="w-full text-sm text-ink-muted font-montserrat">
-                                        Bayar deposit RM{depositAmount} sekarang dan baki RM{balanceAmount.toLocaleString('ms-MY')} bila-bila masa sebelum atau pada hari check-in.
+                                        Bayar deposit {formatRM(Math.round(depositAmount * 100))} sekarang dan baki {formatRM(Math.round(balanceAmount * 100))} bila-bila masa sebelum atau pada hari check-in.
                                     </span>
                                 </div>
                             )}
@@ -695,7 +723,7 @@ export default function BookingPage() {
                                 </div>
                             </div>
                             <div className="font-playfair font-bold text-xl text-ink">
-                                {totalNights} malam • RM{totalAmount.toLocaleString('ms-MY')}
+                                {totalNights} malam • {formatRM(Math.round(totalAmount * 100))}
                             </div>
                         </div>
 
@@ -837,16 +865,16 @@ export default function BookingPage() {
 
                                 <div className="border-t border-line pt-4">
                                     <div className="flex justify-between font-montserrat text-sm mb-2">
-                                        <span className="text-ink-muted">{totalNights} malam × RM{PRICE_PER_NIGHT}</span>
-                                        <span className="text-ink">RM{totalAmount.toLocaleString('ms-MY')}</span>
+                                        <span className="text-ink-muted">{priceLines.map(line => <span key={line} className="block">{line}</span>)}</span>
+                                        <span className="text-ink">{formatRM(Math.round(totalAmount * 100))}</span>
                                     </div>
                                     <div className="flex justify-between font-montserrat text-sm mb-2 pt-2 border-t border-dashed border-line">
                                         <span className="text-ink-muted">Baki (sebelum atau pada hari check-in)</span>
-                                        <span className="text-ink">RM{balanceAmount.toLocaleString('ms-MY')}</span>
+                                        <span className="text-ink">{formatRM(Math.round(balanceAmount * 100))}</span>
                                     </div>
                                     <div className="flex justify-between items-center pt-2 border-t border-dashed border-line">
                                         <span className="font-montserrat font-bold text-ink">Bayar deposit sekarang</span>
-                                        <span className="font-playfair font-bold text-3xl text-ink">RM{depositAmount.toLocaleString('ms-MY')}</span>
+                                        <span className="font-playfair font-bold text-3xl text-ink">{formatRM(Math.round(depositAmount * 100))}</span>
                                     </div>
                                 </div>
 
@@ -862,8 +890,8 @@ export default function BookingPage() {
                                     <div className="text-sm text-blue-700 font-montserrat space-y-1">
                                         <p>Tarikh yang anda pilih akan diperuntukkan untuk tempahan anda selama <strong>{HOLD_MINUTES} minit</strong> selepas anda menekan butang Bayar Deposit.</p>
                                         <p>
-                                            Deposit sebanyak RM{depositAmount} <strong>tidak akan dipulangkan</strong> sekiranya anda membatalkan tempahan.
-                                            Baki sebanyak RM{balanceAmount.toLocaleString('ms-MY')} boleh dijelaskan secara dalam talian pada bila-bila masa selepas tempahan disahkan, termasuk pada hari daftar masuk sebelum pengambilan kunci.
+                                            Deposit sebanyak {formatRM(Math.round(depositAmount * 100))} <strong>tidak akan dipulangkan</strong> sekiranya anda membatalkan tempahan.
+                                            Baki sebanyak {formatRM(Math.round(balanceAmount * 100))} boleh dijelaskan secara dalam talian pada bila-bila masa selepas tempahan disahkan, termasuk pada hari daftar masuk sebelum pengambilan kunci.
                                         </p>
                                         <p className="flex flex-wrap gap-x-4 gap-y-2 pt-1 font-semibold underline-offset-4">
                                             <Link href="/refund-policy" target="_blank" rel="noopener noreferrer" className="underline">Refund policy</Link>
@@ -904,7 +932,7 @@ export default function BookingPage() {
                                         Memproses…
                                     </span>
                                 ) : (
-                                    `Bayar Deposit — RM${depositAmount.toLocaleString('ms-MY')}`
+                                    `Bayar Deposit — ${formatRM(Math.round(depositAmount * 100))}`
                                 )}
                             </button>
                         </div>

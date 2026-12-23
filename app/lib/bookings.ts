@@ -7,7 +7,7 @@ import { balanceDue, isBalanceWindowOpen } from './pricing';
 import { formatDate } from './dateFormat';
 import { bookingStatusUrl, chipCallbackUrl } from './site';
 
-export { PRICE_PER_NIGHT_CENTS, DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
+export { DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
 export const MAX_NIGHTS = 30;
 
 const EXCLUSION_VIOLATION = '23P01';
@@ -175,7 +175,7 @@ async function confirmPaid(booking: Booking, purchase: ChipPurchase): Promise<Bo
  * Issues the receipt for a payment just confirmed. A failure must not undo the payment or
  * stop the notifications, so it returns null and the morning job issues it later.
  */
-async function tryIssueReceipt(booking: Booking, kind: 'deposit' | 'balance'): Promise<{ receipt: Receipt; booking: Booking } | null> {
+export async function tryIssueReceipt(booking: Booking, kind: 'deposit' | 'balance'): Promise<{ receipt: Receipt; booking: Booking } | null> {
     try {
         return await issueReceipt(booking, kind);
     } catch (receiptError) {
