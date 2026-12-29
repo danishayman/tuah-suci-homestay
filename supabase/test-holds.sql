@@ -7,12 +7,16 @@ BEGIN
   END IF;
 END;
 $$;
-CREATE FUNCTION pg_temp.start_hold(email text, phone text, arrival date, source text DEFAULT NULL)
+CREATE FUNCTION pg_temp.start_stay(email text, phone text, arrival date, nights int, source text)
 RETURNS void LANGUAGE sql AS $$
   INSERT INTO public.bookings
     (guest_name,guest_phone,guest_email,guest_ic,guest_count,check_in,check_out,
      total_nights,total_amount,deposit_amount,pending_expires_at,hold_source)
-  VALUES ('Test',phone,email,'demo',2,arrival,arrival+1,1,35000,5000,now()+interval '15 minutes',source);
+  VALUES ('Test',phone,email,'demo',2,arrival,arrival+nights,nights,35000*nights,5000,now()+interval '15 minutes',source);
+$$;
+CREATE FUNCTION pg_temp.start_hold(email text, phone text, arrival date, source text DEFAULT NULL)
+RETURNS void LANGUAGE sql AS $$
+  SELECT pg_temp.start_stay(email, phone, arrival, 1, source);
 $$;
 DO $$
 BEGIN
@@ -43,14 +47,27 @@ BEGIN
     RAISE EXCEPTION 'fourth guest attempt allowed';
   EXCEPTION WHEN SQLSTATE 'P1502' THEN NULL;
   END;
-  FOR i IN 1..10 LOOP
+  FOR i IN 1..6 LOOP
     PERFORM pg_temp.start_hold(i||'@example.org','01812345'||i,current_date+2+i,'network');
   END LOOP;
   BEGIN
     PERFORM pg_temp.start_hold('z@example.org','0180000000',current_date+13,'network');
-    RAISE EXCEPTION 'eleventh network attempt allowed';
+    RAISE EXCEPTION 'seventh network attempt allowed';
   EXCEPTION WHEN SQLSTATE 'P1502' THEN NULL;
   END;
+
+  -- Unpaid nights held at once by one connection.
+  PERFORM pg_temp.start_stay('n1@example.org','0190000001',current_date+100,30,'long');
+  BEGIN
+    PERFORM pg_temp.start_stay('n2@example.org','0190000002',current_date+200,1,'long');
+    RAISE EXCEPTION 'thirty-first unpaid night allowed';
+  EXCEPTION WHEN SQLSTATE 'P1502' THEN NULL;
+  END;
+  PERFORM pg_temp.start_stay('n3@example.org','0190000003',current_date+200,30,'other');
+  -- Nights that were paid for or released no longer count.
+  UPDATE public.bookings SET payment_status='paid' WHERE check_in=current_date+100;
+  PERFORM pg_temp.start_stay('n2@example.org','0190000002',current_date+300,28,'long');
+  PERFORM pg_temp.start_stay('n4@example.org','0190000004',current_date+400,2,'long');
 END;
 $$;
 ROLLBACK;

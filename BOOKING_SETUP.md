@@ -72,11 +72,11 @@ The booking form keeps the full digits-only IC number. Guest email is optional. 
 
 ## Temporary holds
 
-For an existing database, run **supabase/migration-holds.sql** in Supabase SQL Editor **before deploying**. New installations include it in the full schema. Existing deadlines stay unchanged. Set CRON_SECRET in Vercel for daily cleanup.
+For an existing database, run or rerun **supabase/migration-holds.sql** in Supabase SQL Editor **before deploying**. Rerun it whenever the hold limits below change. New installations include it in the full schema. Existing deadlines stay unchanged. Set CRON_SECRET in Vercel for daily cleanup.
 
 - app/lib/hold.ts sets the deposit deadline. Check-out day can be another guest's arrival day.
 - The same browser can resume its latest hold from the homepage or booking page using a short-lived HTTP-only cookie. The status link also works. Closing CHIP leaves the hold active. Explicit cancellation checks CHIP before freeing the dates.
-- The database allows one active checkout per email or phone and three created holds per contact per rolling hour. A separate request counter runs before calendar and payment work, counts failed checkout attempts after their holds are deleted, and enforces both a global cap and a per-network cap when Vercel supplies the client address. The daily job removes old counters.
+- The database allows one active checkout per email or phone and three created holds per contact per rolling hour. One internet connection can create six holds per rolling hour and keep at most 30 unpaid nights closed at once. A separate request counter runs before calendar and payment work, counts failed checkout attempts after their holds are deleted, and enforces both a global cap and a per-network cap when Vercel supplies the client address. The daily job removes old counters.
 - A transparent Google Calendar HOLD shows the deadline in Malaysia time. Check the website before accepting a manual booking. Expired labels can remain until reconciliation. Mark manual reservations BOOKED or TEMPAHAN. If a conflict is detected when payment arrives, review the refund alert in Telegram and refund through CHIP.
 - The morning job checks up to 25 lapsed pending bookings. If CHIP or Calendar cannot verify a payment, retry via the booking status page. Run supabase/test-holds.sql only in an empty test database.
 
