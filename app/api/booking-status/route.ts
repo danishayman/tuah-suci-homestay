@@ -8,6 +8,9 @@ import { getReceipts } from '@/app/lib/receipts';
 import { authorizedBookingAccess } from '@/app/lib/booking-access';
 import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 
+// Seconds. Vercel's default can stop the work that follows a payment: receipt, email, calendar and Telegram.
+export const maxDuration = 60;
+
 // Returns the payment state only after checking the guest link or checkout cookie.
 export async function GET(request: Request) {
     try {

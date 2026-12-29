@@ -6,6 +6,9 @@ import { sendBalanceReminder, sendCheckInSummary } from '@/app/lib/notify';
 import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
 import { catchUpReceipts, type CatchUpResult } from '@/app/lib/receipt-catchup';
 
+// Seconds. One run can check many bookings and send many emails.
+export const maxDuration = 60;
+
 /**
  * Runs every morning (vercel.json). For each confirmed booking checking in today:
  * emails the guest the link to pay the balance, once, and sends the owner a Telegram

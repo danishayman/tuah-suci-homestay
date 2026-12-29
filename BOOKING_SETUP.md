@@ -91,7 +91,7 @@ Every stay gets one invoice, numbered when the deposit is paid, and every paymen
 - CHIP's own payment receipt is turned off (`send_receipt: false`), so guests get only these.
 - The documents are receipts for the guest, not LHDN e-Invoices.
 
-Supabase is the source of truth for online bookings. Google Calendar mirrors them and is where you block dates by hand: any event whose title contains `BOOKED` or `TEMPAHAN` blocks those nights.
+Supabase is the source of truth for online bookings. Google Calendar mirrors them and is where you block dates by hand: any event whose title contains `BOOKED` or `TEMPAHAN` blocks those nights. An event with clock times that starts and ends on the same day blocks that night.
 
 ## Environment variables
 

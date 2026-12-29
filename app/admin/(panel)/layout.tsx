@@ -3,6 +3,9 @@ import { requireAdmin } from '@/app/lib/admin/auth';
 import AdminNav from '../components/AdminNav';
 import LogOut from '../components/LogOut';
 
+// Seconds, for every admin page and its actions. Recording a payment also sends the receipt and messages.
+export const maxDuration = 60;
+
 export default async function PanelLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     await requireAdmin();
     return (

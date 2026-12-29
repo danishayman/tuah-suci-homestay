@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { google } from 'googleapis';
 import type { Booking } from './supabase';
 import { formatDateTime } from './documents';
+import { addDaysIso } from './stayDates';
 
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -84,7 +85,9 @@ export async function listCalendarEntries(checkIn: string, checkOut: string) {
     );
     return events.flatMap((event) => {
         const start = toLocalDate(event.start);
-        const end = toLocalDate(event.end);
+        const endDay = toLocalDate(event.end);
+        // An entry with clock times that starts and ends on one day still takes that night.
+        const end = start && endDay && endDay <= start ? addDaysIso(start, 1) : endDay;
         return start && end && start < checkOut && end > checkIn
             ? [{ id: event.id, title: event.title, madeByAdmin: event.madeByAdmin, checkIn: start, checkOut: end }]
             : [];

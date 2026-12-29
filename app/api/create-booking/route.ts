@@ -16,6 +16,10 @@ import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking
 import { MAX_GUESTS, quoteStay, todayInMalaysia } from '@/app/lib/pricing';
 import { getPricing } from '@/app/lib/prices';
 import { formatDate, parseIsoDate } from '@/app/lib/dateFormat';
+
+// Seconds. Freeing old holds can confirm another guest's payment, with its receipt and messages.
+export const maxDuration = 60;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 

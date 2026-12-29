@@ -4,6 +4,9 @@ import { getSupabase, Booking } from '@/app/lib/supabase';
 import { startBalancePayment } from '@/app/lib/bookings';
 import { authorizedBookingAccess, issueBookingSession, setBookingSession } from '@/app/lib/booking-access';
 
+// Seconds. Vercel's default can stop the work that follows a payment: receipt, email, calendar and Telegram.
+export const maxDuration = 60;
+
 const REFUSALS = {
     not_confirmed: { status: 409, error: 'Tempahan belum sah lagi.' },
     already_paid: { status: 409, error: 'Baki dah dibayar.' },

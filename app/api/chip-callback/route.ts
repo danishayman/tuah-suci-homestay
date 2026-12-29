@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server';
 import { getSupabase, Booking } from '@/app/lib/supabase';
 import { settleBalance, settleBooking } from '@/app/lib/bookings';
 
+// Seconds. Vercel's default can stop the work that follows a payment: receipt, email, calendar and Telegram.
+export const maxDuration = 60;
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
