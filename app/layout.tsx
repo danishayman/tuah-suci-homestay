@@ -1,5 +1,5 @@
 import { SITE_URL } from "@/app/lib/site";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import StructuredData from "./components/StructuredData";
@@ -66,8 +66,11 @@ export const metadata: Metadata = {
       "max-snippet": -1
     }
   },
+  appleWebApp: { title: "Homestay", capable: false },
   // Add `verification: { google: "<code>" }` here once Search Console issues a code.
 };
+
+export const viewport: Viewport = { themeColor: "#2F6F80" };
 
 export default function RootLayout({
   children,
@@ -77,8 +80,6 @@ export default function RootLayout({
   return (
     <html lang="ms" className={`${montserrat.variable} ${playfair.variable} motion-safe:scroll-smooth`}>
       <head>
-        <meta name="apple-mobile-web-app-title" content="Homestay" />
-        <meta name="theme-color" content="#2F6F80" />
         <meta name="msapplication-TileColor" content="#2F6F80" />
         <StructuredData type="homepage" />
       </head>

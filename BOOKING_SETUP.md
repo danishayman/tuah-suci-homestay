@@ -43,6 +43,7 @@ Guests pay in two parts, both online through CHIP:
 
 **Good to know:**
 
+- To install it on a phone, open the admin address. On Android, use Chrome's menu and **Add to Home screen** or **Install app**. On iPhone, use Safari's **Share** button and **Add to Home Screen**. On iPhone the installed app needs its own login. The public website is not installable.
 - Login codes last 10 minutes and work once, in the browser that asked for them. A login lasts 30 days. Remove an email from `ADMIN_EMAILS` and redeploy to lock that person out.
 - Closing dates adds a `BOOKED - ...` event to Google Calendar. Blocking dates directly in Google Calendar still works. To turn a hand-made entry into a booking, open it on the Calendar page and choose **Add guest details**.
 - Cash and transfer payments get the same numbered invoice and receipts as online ones, and cannot be undone on the admin page. The first payment can be any amount; the second settles the whole balance.
