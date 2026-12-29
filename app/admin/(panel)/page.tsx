@@ -2,8 +2,11 @@ import Link from 'next/link';
 import { requireAdmin } from '@/app/lib/admin/auth';
 import { loadToday, type AdminBooking } from '@/app/lib/admin/data';
 import { longDateEn } from '@/app/lib/admin/dates';
+import { isOnlineBookingOn } from '@/app/lib/site-settings';
+import { setBookingModeAction } from '../actions';
+import ActionForm from '../components/ActionForm';
 import BookingList from '../components/BookingRow';
-import { pageTitle, primaryButton, quietButton, sectionTitle, textLink } from '../components/styles';
+import { pageTitle, panel, primaryButton, quietButton, sectionTitle, textLink } from '../components/styles';
 
 const UPCOMING_SHOWN = 5;
 
@@ -18,9 +21,36 @@ function Section({ title, bookings, note }: { title: string; bookings: AdminBook
     );
 }
 
+const MODES = [
+    { value: 'online', title: 'Online booking and payment', detail: 'Guests choose dates and pay on the website.' },
+    { value: 'whatsapp', title: 'WhatsApp only', detail: 'The website asks guests to message you. No new bookings or balance payments online.' },
+];
+
+function BookingMode({ online }: { online: boolean }) {
+    const current = online ? 'online' : 'whatsapp';
+    return (
+        <section aria-labelledby="mode-heading" className={`mt-10 p-4 sm:p-5 ${panel}`}>
+            <h2 id="mode-heading" className={sectionTitle}>How guests book on the website</h2>
+            <ActionForm action={setBookingModeAction} submit="Save" busy="Saving" className="mt-3">
+                <div role="radiogroup" aria-labelledby="mode-heading" className="grid gap-3 md:grid-cols-2">
+                    {MODES.map((mode) => (
+                        <label key={mode.value} className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-line p-3 transition-colors hover:border-brand has-checked:border-brand has-checked:bg-wall">
+                            <input key={current} type="radio" name="mode" value={mode.value} defaultChecked={mode.value === current} className="mt-0.5 h-5 w-5 shrink-0 accent-brand" />
+                            <span className="min-w-0">
+                                <span className="block text-sm font-bold">{mode.title}{mode.value === current && ' (now)'}</span>
+                                <span className="mt-0.5 block text-sm text-ink-muted">{mode.detail}</span>
+                            </span>
+                        </label>
+                    ))}
+                </div>
+            </ActionForm>
+        </section>
+    );
+}
+
 export default async function TodayPage() {
     await requireAdmin();
-    const { today, arriving, leaving, staying, upcoming, holds, refunds, overdue } = await loadToday();
+    const [{ today, arriving, leaving, staying, upcoming, holds, refunds, overdue }, onlineBooking] = await Promise.all([loadToday(), isOnlineBookingOn()]);
     const quiet = arriving.length + leaving.length + staying.length === 0;
 
     return (
@@ -43,6 +73,7 @@ export default async function TodayPage() {
             {upcoming.length > UPCOMING_SHOWN && (
                 <p className="mt-3 text-sm"><Link href="/bookings" className={textLink}>See all {upcoming.length} upcoming bookings</Link></p>
             )}
+            <BookingMode online={onlineBooking} />
         </>
     );
 }

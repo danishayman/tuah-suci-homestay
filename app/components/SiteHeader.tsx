@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { WHATSAPP_URL } from "@/app/lib/content";
-import { ONLINE_BOOKING_ENABLED } from "@/app/lib/booking-mode";
 import { WhatsAppIcon } from "./icons";
 
 const SECTIONS = [
@@ -11,7 +10,7 @@ const SECTIONS = [
     { href: "#soalan", label: "Soalan" },
 ];
 
-export default function SiteHeader() {
+export default function SiteHeader({ onlineBooking }: { onlineBooking: boolean }) {
     return (
         <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/85">
             <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
@@ -38,7 +37,7 @@ export default function SiteHeader() {
                         <WhatsAppIcon className="h-5 w-5 sm:h-[18px] sm:w-[18px]" />
                         <span className="sr-only sm:not-sr-only">WhatsApp</span>
                     </a>
-                    {ONLINE_BOOKING_ENABLED && <Link
+                    {onlineBooking && <Link
                         href="/booking"
                         className="hidden rounded-lg bg-gold px-4 py-2.5 text-sm font-bold text-ink transition-colors hover:bg-gold-hover lg:block"
                     >

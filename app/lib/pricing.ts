@@ -32,6 +32,7 @@ export function quoteStay(pricing: Pricing, checkIn: string, checkOut: string): 
 }
 
 export const MAX_GUESTS = 15;
+export const MAX_NIGHTS = 30;
 // The deposit is paid online when booking, non-refundable, and deducted from the total.
 // The balance can be paid online any time after the deposit, until check-out day.
 export const DEPOSIT_CENTS = 5000; // RM50 for stays of up to DEPOSIT_FLAT_NIGHTS nights

@@ -1,6 +1,5 @@
 import { BUSINESS } from "@/app/lib/business";
 import { policyLinks } from "@/app/lib/policyLinks";
-import { ONLINE_BOOKING_ENABLED } from "@/app/lib/booking-mode";
 import Link from "next/link";
 import { PHONE_DISPLAY, PHONE_TEL, WHATSAPP_URL } from "@/app/lib/content";
 import { ArrowRightIcon, WhatsAppIcon } from "./icons";
@@ -68,7 +67,7 @@ export function ClosingCall() {
     );
 }
 
-export default function Footer() {
+export default function Footer({ onlineBooking }: { onlineBooking: boolean }) {
     const currentYear = new Date().getFullYear();
 
     return (
@@ -121,7 +120,7 @@ export default function Footer() {
                     </p>
                 </div>
             </div>
-            <div className={`border-t border-white/10 px-4 pt-5 text-center text-xs text-on-dark-muted ${ONLINE_BOOKING_ENABLED ? 'pb-28 lg:pb-5' : 'pb-5'}`}>
+            <div className={`border-t border-white/10 px-4 pt-5 text-center text-xs text-on-dark-muted ${onlineBooking ? 'pb-28 lg:pb-5' : 'pb-5'}`}>
                 <nav aria-label="Dasar tempahan" className="mb-3 flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm">
                     {policyLinks.map(({ href, label }) => (
                         <Link key={href} href={href} className="py-2 hover:text-white hover:underline">{label}</Link>

@@ -8,7 +8,7 @@ import { renderDocumentPdf } from './receipt-pdf';
 import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { balanceDue } from './pricing';
 import { bookingDocumentUrl, bookingStatusUrl } from './site';
-import { ONLINE_BOOKING_ENABLED } from './booking-mode';
+import { isOnlineBookingOn } from './site-settings';
 
 const INK = '#183B4E';
 const MUTED = '#4D6270';
@@ -161,12 +161,13 @@ export async function sendDepositReceiptEmail(booking: Booking, receipt: Receipt
     const receiptDoc = receiptView(booking, receipt, upToDeposit);
     const invoiceDoc = invoiceView(booking, upToDeposit);
     const balance = balanceDue(booking);
+    const onlineBooking = await isOnlineBookingOn();
 
     const intro = `<h2>Your booking is confirmed</h2>
 <p>Thank you for booking Tuah Suci Homestay, ${e(booking.guest_name)}. We have received your ${balance > 0 ? 'deposit' : 'full payment'} and your dates are secured.</p>
 <p>Receipt <strong>${e(receipt.receipt_no)}</strong> and invoice <strong>${e(invoiceDoc.number)}</strong> are shown below and attached as PDFs.</p>
 ${
-    balance > 0 && ONLINE_BOOKING_ENABLED && booking.source !== 'whatsapp'
+    balance > 0 && onlineBooking && booking.source !== 'whatsapp'
         ? `<p>The <strong>balance of ${formatMoney(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDay(booking.check_in)}</strong>).</p>
 <p>You can pay it now if you like, but there is no need to: you can also pay on check-in day. Either way, use the button below, which opens your booking page. We will also email you the payment link on the morning of check-in.</p>
 ${buttonHtml(bookingUrl, `Pay balance ${formatMoney(balance)} (optional)`)}`

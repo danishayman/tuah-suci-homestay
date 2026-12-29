@@ -1,5 +1,4 @@
 import { SITE_URL } from "@/app/lib/site";
-import { ONLINE_BOOKING_ENABLED } from "@/app/lib/booking-mode";
 import type { Metadata } from "next";
 import "./globals.css";
 import { Montserrat, Playfair_Display } from "next/font/google";
@@ -21,7 +20,7 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: "Tuah Suci Homestay Kedah - Homestay Terbaik di Pokok Sena",
-  description: `Homestay mewah di Kedah dengan 3 bilik tidur, kolam renang, dan pemandangan indah. Lokasi strategik di Pokok Sena, berhampiran tarikan popular.${ONLINE_BOOKING_ENABLED ? ' Tempah sekarang!' : ''}`,
+  description: "Homestay mewah di Kedah dengan 3 bilik tidur, kolam renang, dan pemandangan indah. Lokasi strategik di Pokok Sena, berhampiran tarikan popular.",
   keywords: [
     "homestay kedah", "homestay pokok sena", "penginapan kedah", 
     "homestay kolam renang", "homestay keluarga kedah", "Tuah Suci Homestay",

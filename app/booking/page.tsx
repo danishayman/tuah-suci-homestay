@@ -9,13 +9,10 @@ import { loadBookedNights } from "@/app/lib/bookedNights";
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
 import { usePricing } from '@/app/components/PricingProvider';
-import { depositFor, formatRM, MAX_GUESTS, quoteStay } from '@/app/lib/pricing';
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { depositFor, formatRM, MAX_GUESTS, MAX_NIGHTS, quoteStay } from '@/app/lib/pricing';
+import { useOnlineBooking } from '@/app/components/OnlineBookingProvider';
+import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
 import { WHATSAPP_URL } from '@/app/lib/content';
-
-// Mirrors MAX_NIGHTS in app/lib/bookings.ts,
-// so guests hear about a limit while choosing dates rather than after they press Pay.
-const MAX_NIGHTS = 30;
 
 const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -75,7 +72,7 @@ const inputClass = (invalid: boolean) => `${inputBase} ${invalid
     : 'border-field focus:border-brand focus:ring-brand/20'}`;
 
 export default function BookingPage() {
-    if (ONLINE_BOOKING_ENABLED) return <BookingForm />;
+    if (useOnlineBooking()) return <BookingForm />;
 
     return (
         <main className="flex min-h-screen items-center justify-center bg-cream px-4 py-12">
@@ -442,7 +439,7 @@ function BookingForm() {
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
                     </svg>
                 </button>
-                <h2 className="font-montserrat font-semibold text-lg capitalize" aria-live="polite">{format(currentDate, 'MMMM yyyy', { locale: ms })}</h2>
+                <h2 lang="en" className="font-montserrat font-semibold text-lg" aria-live="polite">{format(currentDate, 'MMMM yyyy')}</h2>
                 <button type="button" onClick={nextMonth} className="p-3 -m-1 rounded-full hover:bg-white/20 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" aria-label="Bulan seterusnya">
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />

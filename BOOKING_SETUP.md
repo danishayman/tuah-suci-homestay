@@ -2,15 +2,16 @@
 
 ## WhatsApp-only mode
 
-Online booking is off by default. In this mode, guests can browse the site and use WhatsApp to request a booking. Checkout, online balance payments, and public availability checks are paused. Existing guests can still open their booking details and receipts, and CHIP callbacks can still reconcile purchases already in progress.
+Online booking is off until someone turns it on in the admin page. In WhatsApp-only mode, guests can browse the site and use WhatsApp to request a booking. Checkout, online balance payments, and public availability checks are paused. Existing guests can still open their booking details and receipts, and CHIP callbacks can still reconcile purchases already in progress.
 
 Once CHIP has activated the production account:
 
 1. Confirm the production CHIP credentials and booking setup below.
-2. Set `NEXT_PUBLIC_ONLINE_BOOKING_ENABLED=true` for Production in the Vercel project's environment variables.
-3. Redeploy Production to apply the setting. The booking calendar, checkout and balance payments return together.
+2. On the admin page, open **Today**, choose **Online booking and payment** under **How guests book on the website**, and press **Save**. The booking calendar, checkout and balance payments return together, with no redeploy.
 
-To pause online booking again, remove the variable or set it to `false`, then redeploy. For local development, set it in `.env.local` and restart the dev server.
+To pause online booking again, choose **WhatsApp only** and press **Save**. A guest who is already on CHIP's payment page can still finish paying, and the booking is confirmed as usual. Each change is listed in the admin activity log.
+
+The choice is stored in `site_settings`. For an existing database, run [migration-online-booking.sql](supabase/migration-online-booking.sql) once in the Supabase SQL Editor **before deploying**. If the setting cannot be read, the website shows WhatsApp only. Local development uses the same setting from whichever database `.env.local` points to.
 
 ## How it works
 

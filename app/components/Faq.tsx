@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from 'react';
-import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
 
 type FaqItemProps = {
     id: string;
@@ -69,9 +68,9 @@ const bookingQuestions = [
     },
 ];
 
-export default function Faq() {
+export default function Faq({ onlineBooking }: { onlineBooking: boolean }) {
     const faqItems = [
-        ...(ONLINE_BOOKING_ENABLED ? bookingQuestions : []),
+        ...(onlineBooking ? bookingQuestions : []),
         {
             question: "Sesuai tak kalau bawa anak kecil?",
             answer: "Sesuai. Ada ruang untuk anak-anak bermain dan kolam renang untuk kanak-kanak dan orang dewasa. Ibu bapa atau penjaga kena sentiasa awasi anak-anak di kawasan kolam.",

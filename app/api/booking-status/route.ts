@@ -6,7 +6,8 @@ import { settleBalance, settleBooking, toPublicBooking } from '@/app/lib/booking
 import { isBalanceWindowOpen } from '@/app/lib/pricing';
 import { getReceipts } from '@/app/lib/receipts';
 import { authorizedBookingAccess } from '@/app/lib/booking-access';
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { isOnlineBookingOn } from '@/app/lib/site-settings';
 
 // Seconds. Vercel's default can stop the work that follows a payment: receipt, email, calendar and Telegram.
 export const maxDuration = 60;
@@ -16,7 +17,8 @@ export async function GET(request: Request) {
     try {
         const params = new URL(request.url).searchParams;
         const current = params.has('current');
-        if (current && !ONLINE_BOOKING_ENABLED) {
+        const onlineBooking = await isOnlineBookingOn();
+        if (current && !onlineBooking) {
             return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } });
         }
         const reference = current ? (await cookies()).get(HOLD_COOKIE)?.value : params.get('id');
@@ -45,7 +47,7 @@ export async function GET(request: Request) {
 
         const serverNow = Date.now();
         const expires = booking.pending_expires_at;
-        const hold = ONLINE_BOOKING_ENABLED && booking.payment_status === 'pending' && expires && Date.parse(expires) > serverNow && booking.checkout_url
+        const hold = onlineBooking && booking.payment_status === 'pending' && expires && Date.parse(expires) > serverNow && booking.checkout_url
             ? { id, expires, serverNow, url: booking.checkout_url, start: booking.check_in, end: booking.check_out }
             : null;
         if (current) return NextResponse.json(hold, { headers: { 'Cache-Control': 'no-store' } });
@@ -71,7 +73,7 @@ export async function GET(request: Request) {
                 hold,
                 checkoutUrl: hold?.url ?? null,
                 balanceOpen:
-                    ONLINE_BOOKING_ENABLED &&
+                    onlineBooking &&
                     booking.payment_status === 'paid' &&
                     booking.balance_status === 'unpaid' &&
                     isBalanceWindowOpen(booking.check_out),
@@ -86,7 +88,7 @@ export async function GET(request: Request) {
 
 // Same private booking link as the status page. Never release a payable purchase locally.
 export async function POST(request: Request) {
-    if (!ONLINE_BOOKING_ENABLED) {
+    if (!(await isOnlineBookingOn())) {
         return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
     }
 

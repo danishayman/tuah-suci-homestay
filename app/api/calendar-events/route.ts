@@ -2,13 +2,14 @@ import { NextResponse } from 'next/server';
 import { listBlockedEvents } from '@/app/lib/calendar';
 import { isAvailabilityWindow } from '@/app/lib/dateFormat';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { isOnlineBookingOn } from '@/app/lib/site-settings';
 
 // Public endpoint used by the availability calendars. Calendar events now contain
 // guest names and phone numbers, so only the blocked times are returned and every
 // event is labelled simply "BOOKED".
 export async function GET(request: Request) {
-  if (!ONLINE_BOOKING_ENABLED) {
+  if (!(await isOnlineBookingOn())) {
     return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
   }
 

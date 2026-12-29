@@ -360,6 +360,13 @@ export async function reopenNights(admin: string, eventId: string, checkIn: stri
     await logActivity(admin, `Reopened ${range(entry.checkIn, entry.checkOut)} ("${entry.title}")`);
 }
 
+export async function setOnlineBooking(admin: string, on: boolean): Promise<void> {
+    const { error } = await getSupabase().from('site_settings')
+        .update({ online_booking: on, updated_at: new Date().toISOString() }).eq('id', 1).select('id').single();
+    if (error) throw error;
+    await logActivity(admin, on ? 'Turned on online booking and payment' : 'Changed the website to WhatsApp only');
+}
+
 export async function setNightlyRate(admin: string, cents: number): Promise<void> {
     const { error } = await getSupabase().from('price_settings')
         .update({ nightly_rate: cents, updated_at: new Date().toISOString() }).eq('id', 1).select('id').single();

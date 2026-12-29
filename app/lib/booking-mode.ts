@@ -1,3 +1,2 @@
-// Next.js embeds this public setting in the build for both the UI and the API.
-export const ONLINE_BOOKING_ENABLED = process.env.NEXT_PUBLIC_ONLINE_BOOKING_ENABLED === 'true';
+// Shown while the admin page has the website on WhatsApp only. Safe to import in the browser.
 export const ONLINE_BOOKING_PAUSED = 'Tempahan dan bayaran online ditutup sementara. Hubungi kami melalui WhatsApp untuk tempahan.';

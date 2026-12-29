@@ -7,7 +7,7 @@ import { buttonHtml, CONTACT_HTML, escapeHtml, sendEmail } from './email';
 import { sendBalanceReceiptEmail, sendDepositReceiptEmail } from './receipt-email';
 import { renderDocumentPdf } from './receipt-pdf';
 import { getReceipts } from './receipts';
-import { ONLINE_BOOKING_ENABLED } from './booking-mode';
+import { isOnlineBookingOn } from './site-settings';
 
 const money = (cents: number) => `RM${(cents / 100).toFixed(2)}`;
 
@@ -125,7 +125,7 @@ function whatsAppLine(booking: Booking, label: string, message: string): string 
         : '⚠️ WhatsApp link unavailable. Check the guest’s phone number.';
 }
 
-function confirmationWhatsApp(booking: Booking): string {
+function confirmationWhatsApp(booking: Booking, onlineBooking: boolean): string {
     const balance = balanceDue(booking);
     return [
         `Salam ${booking.guest_name}, terima kasih kerana memilih Tuah Suci Homestay!`,
@@ -134,7 +134,7 @@ function confirmationWhatsApp(booking: Booking): string {
         ...(balance > 0
             ? [
                   '',
-                  ONLINE_BOOKING_ENABLED
+                  onlineBooking
                       ? `Baki ${money(balance)} boleh dibayar online sebelum pengambilan kunci melalui halaman tempahan anda.`
                       : `Baki ${money(balance)} perlu dijelaskan sebelum pengambilan kunci. Hubungi kami melalui WhatsApp untuk uruskan bayaran.`,
               ]
@@ -146,11 +146,11 @@ function confirmationWhatsApp(booking: Booking): string {
     ].join('\n');
 }
 
-function balanceWhatsApp(booking: Booking): string {
+function balanceWhatsApp(booking: Booking, onlineBooking: boolean): string {
     return [
         `Salam ${booking.guest_name}! 😊 Selamat datang ke Tuah Suci Homestay.`,
         '',
-        ONLINE_BOOKING_ENABLED && booking.source !== 'whatsapp'
+        onlineBooking && booking.source !== 'whatsapp'
             ? `Boleh bayar baki ${money(balanceDue(booking))} melalui halaman tempahan sebelum ambil kunci.`
             : `Baki ${money(balanceDue(booking))} perlu dijelaskan sebelum ambil kunci. Sila balas mesej ini untuk uruskan bayaran.`,
         '',
@@ -227,7 +227,7 @@ async function tryReceiptEmail(send: () => Promise<boolean>, receiptNo: string):
 }
 
 /** The plain confirmation, for when the receipt could not be issued yet. */
-function plainConfirmationEmail(booking: Booking): Promise<boolean> {
+function plainConfirmationEmail(booking: Booking, onlineBooking: boolean): Promise<boolean> {
     if (!booking.guest_email) return Promise.resolve(false);
     const balance = balanceDue(booking);
     const rows: [string, string][] = [
@@ -248,7 +248,7 @@ function plainConfirmationEmail(booking: Booking): Promise<boolean> {
 <p>Thank you for booking Tuah Suci Homestay. We have received your deposit and your dates are secured. Your receipt and invoice will follow in a separate email.</p>
 ${detailsTable(rows)}
 ${
-    balance > 0 && ONLINE_BOOKING_ENABLED
+    balance > 0 && onlineBooking
         ? `<p>The <strong>balance of ${money(balance)}</strong> is due before you collect the keys on check-in day (<strong>${formatDate(booking.check_in)}</strong>). You can pay it now if you like, or on check-in day. Paying early is optional.</p>
 ${payButton(booking, `Pay balance ${money(balance)} (optional)`)}`
         : `${balance > 0 ? `<p>Please contact us on WhatsApp about the remaining <strong>${money(balance)}</strong>.</p>` : ''}
@@ -265,13 +265,14 @@ ${CONTACT_HTML}
  * issued; the guest then gets a plain confirmation and the morning job issues it later.
  */
 export async function notifyBookingPaid(booking: Booking, calendarUpdated: boolean, receipt: Receipt | null): Promise<void> {
+    const onlineBooking = await isOnlineBookingOn();
     const emailed = receipt
         ? await tryReceiptEmail(() => sendDepositReceiptEmail(booking, receipt), receipt.receipt_no)
         : false;
     if (booking.guest_email && (!receipt || !emailed)) {
         // Without the receipt email the guest still needs to know the booking is confirmed.
         // (With a receipt, the morning job re-sends the full email as well.)
-        await plainConfirmationEmail(booking);
+        await plainConfirmationEmail(booking, onlineBooking);
     }
 
     const balance = balanceDue(booking);
@@ -282,13 +283,13 @@ export async function notifyBookingPaid(booking: Booking, calendarUpdated: boole
             '',
             ...bookingLines(booking),
             '',
-            ...(ONLINE_BOOKING_ENABLED && balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`, ''] : []),
+            ...(onlineBooking && balance > 0 ? [`The guest can pay the remaining ${money(balance)} online any time before key collection on ${formatDate(booking.check_in)}.`, ''] : []),
             calendarUpdated
                 ? '📅 Calendar updated.'
                 : '⚠️ Calendar update failed. Please block these dates manually.',
             receiptLine(booking, receipt, emailed),
             '',
-            whatsAppLine(booking, `Send confirmation to ${booking.guest_name} via WhatsApp`, confirmationWhatsApp(booking)),
+            whatsAppLine(booking, `Send confirmation to ${booking.guest_name} via WhatsApp`, confirmationWhatsApp(booking, onlineBooking)),
         ].join('\n')
     );
     if (receipt) await sendTelegramPaymentDocuments(booking, receipt);
@@ -337,6 +338,7 @@ ${CONTACT_HTML}
 
 /** Check-in morning: tells the owner who arrives today and whether each has paid. */
 export async function sendCheckInSummary(date: string, bookings: Booking[]): Promise<void> {
+    const onlineBooking = await isOnlineBookingOn();
     const entries = bookings.map((booking) => {
         const paid = booking.balance_status === 'paid';
         return [
@@ -347,7 +349,7 @@ export async function sendCheckInSummary(date: string, bookings: Booking[]): Pro
             ...(!paid
                 ? [
                       `<b>Phone:</b> ${escapeHtml(booking.guest_phone)}`,
-                      whatsAppLine(booking, 'Send payment reminder via WhatsApp', balanceWhatsApp(booking)),
+                      whatsAppLine(booking, 'Send payment reminder via WhatsApp', balanceWhatsApp(booking, onlineBooking)),
                   ]
                 : []),
         ].join('\n');

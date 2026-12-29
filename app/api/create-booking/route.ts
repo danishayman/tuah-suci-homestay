@@ -7,13 +7,13 @@ import {
     depositFor,
     findActiveBookings,
     releaseStaleHolds,
-    MAX_NIGHTS,
 } from '@/app/lib/bookings';
 import { bookingStatusUrl, chipCallbackUrl } from '@/app/lib/site';
 import { INITIAL_BOOKING_ACCESS_VERSION, issueBookingSession, setBookingSession } from '@/app/lib/booking-access';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
-import { MAX_GUESTS, quoteStay, todayInMalaysia } from '@/app/lib/pricing';
+import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { isOnlineBookingOn } from '@/app/lib/site-settings';
+import { MAX_GUESTS, MAX_NIGHTS, quoteStay, todayInMalaysia } from '@/app/lib/pricing';
 import { getPricing } from '@/app/lib/prices';
 import { formatDate, parseIsoDate } from '@/app/lib/dateFormat';
 
@@ -26,7 +26,7 @@ const TAKEN_MESSAGE = 'Tarikh ni dah ditempah. Pilih tarikh lain ya.';
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 export async function POST(request: Request) {
-    if (!ONLINE_BOOKING_ENABLED) {
+    if (!(await isOnlineBookingOn())) {
         return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
     }
 

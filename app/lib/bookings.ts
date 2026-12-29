@@ -8,7 +8,6 @@ import { formatDate } from './dateFormat';
 import { bookingStatusUrl, chipCallbackUrl } from './site';
 
 export { DEPOSIT_CENTS, depositFor, balanceDue } from './pricing';
-export const MAX_NIGHTS = 30;
 
 const EXCLUSION_VIOLATION = '23P01';
 

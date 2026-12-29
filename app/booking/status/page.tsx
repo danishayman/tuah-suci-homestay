@@ -8,7 +8,7 @@ import type { PublicBooking } from '@/app/lib/supabase';
 import { balanceDue, formatRM, todayInMalaysia } from '@/app/lib/pricing';
 import { formatDate } from '@/app/lib/dateFormat';
 import { bookingDocumentPath, bookingStatusPath, normalizeBookingId } from '@/app/lib/site';
-import { ONLINE_BOOKING_ENABLED } from '@/app/lib/booking-mode';
+import { useOnlineBooking } from '@/app/components/OnlineBookingProvider';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_POLLS = 20; // about one minute
@@ -73,9 +73,7 @@ const VIEW_TEXT: Record<Exclude<View, 'loading'>, { title: string; message: stri
     },
     expired: {
         title: 'Tempahan sementara dah tamat',
-        message: ONLINE_BOOKING_ENABLED
-            ? 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.'
-            : 'Kami tak terima bayaran sebelum masa tamat. WhatsApp kami untuk tempahan baru.',
+        message: 'Kami tak terima bayaran sebelum masa tamat. Buat tempahan baru untuk pilih tarikh semula.',
         tone: 'bg-danger',
     },
     cancelled: {
@@ -135,6 +133,7 @@ function BookingStatusContent({ id, document, returningFromBalance }: {
     document: string | null;
     returningFromBalance: boolean;
 }) {
+    const onlineBooking = useOnlineBooking();
     const [sessionUnavailable, setSessionUnavailable] = useState(false);
     const [booking, setBooking] = useState<PublicBooking | null>(null);
     const [hold, setHold] = useState<ActiveHold | null>(null);
@@ -255,7 +254,9 @@ function BookingStatusContent({ id, document, returningFromBalance }: {
         setStartingBalance(false);
     };
 
-    const text = VIEW_TEXT[view];
+    const text = view === 'expired' && !onlineBooking
+        ? { ...VIEW_TEXT.expired, message: 'Kami tak terima bayaran sebelum masa tamat. WhatsApp kami untuk tempahan baru.' }
+        : VIEW_TEXT[view];
     const isConfirmed = view === 'confirmed' || view === 'balanceDue' || view === 'balanceProcessing' || view === 'balanceLate' || view === 'fullyPaid';
     const balance = booking ? balanceDue(booking) : 0;
     const whatsappText = booking
@@ -317,7 +318,7 @@ function BookingStatusContent({ id, document, returningFromBalance }: {
                                 <dt className="text-sm text-ink-muted font-montserrat">
                                     Baki
                                     {booking.balance_status !== 'paid' && (
-                                        <span className="block text-xs">{ONLINE_BOOKING_ENABLED
+                                        <span className="block text-xs">{onlineBooking
                                             ? `Baki boleh dijelaskan secara dalam talian selewat-lewatnya pada hari daftar masuk (${formatDate(booking.check_in)}).`
                                             : 'Bayaran online ditutup sementara. WhatsApp kami untuk uruskan bayaran baki.'}</span>
                                     )}
@@ -406,7 +407,7 @@ function BookingStatusContent({ id, document, returningFromBalance }: {
                         </button>
                     )}
 
-                    {view === 'expired' && ONLINE_BOOKING_ENABLED && (
+                    {view === 'expired' && onlineBooking && (
                         <Link
                             href="/booking"
                             className="block w-full py-3 rounded-lg bg-gold hover:bg-gold-hover text-ink font-montserrat font-bold text-center transition-all duration-200"
@@ -415,7 +416,7 @@ function BookingStatusContent({ id, document, returningFromBalance }: {
                         </Link>
                     )}
 
-                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'access' || view === 'notfound' || view === 'error' || (!ONLINE_BOOKING_ENABLED && view === 'expired')) && (
+                    {(isConfirmed || view === 'refund' || view === 'unpaid' || view === 'cancelled' || view === 'access' || view === 'notfound' || view === 'error' || (!onlineBooking && view === 'expired')) && (
                         <a
                             href={`https://wa.me/60175240056?text=${encodeURIComponent(whatsappText)}`}
                             target="_blank"

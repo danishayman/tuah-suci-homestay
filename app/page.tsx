@@ -10,19 +10,20 @@ import NearbyAttractions from "./components/NearbyAttractions";
 import Faq from "./components/Faq";
 import Footer, { ClosingCall } from "./components/Footer";
 import MobileBookingBar from "./components/MobileBookingBar";
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from "./lib/booking-mode";
+import { ONLINE_BOOKING_PAUSED } from "./lib/booking-mode";
+import { isOnlineBookingOn } from "./lib/site-settings";
 import { WHATSAPP_URL } from "./lib/content";
 import PricingProvider from "./components/PricingProvider";
 import { getDisplayPricing } from "./lib/prices";
 
-// Rebuilt when a price changes on the admin page, and hourly in case the prices could not be loaded.
+// Rebuilt when prices or online booking change on the admin page, and hourly in case they could not be loaded.
 export const revalidate = 3600;
 
 export default async function Home() {
-    const pricing = await getDisplayPricing();
+    const [pricing, onlineBooking] = await Promise.all([getDisplayPricing(), isOnlineBookingOn()]);
     return (
         <PricingProvider pricing={pricing}>
-            <SiteHeader />
+            <SiteHeader onlineBooking={onlineBooking} />
             <main>
                 <PhotoMosaic />
 
@@ -33,7 +34,7 @@ export default async function Home() {
                     </div>
                     <aside className="mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-8" aria-label="Tempahan">
                         <div className="lg:sticky lg:top-24">
-                            {ONLINE_BOOKING_ENABLED ? <BookingBox /> : (
+                            {onlineBooking ? <BookingBox /> : (
                                 <section className="rounded-2xl border border-line bg-white p-5">
                                     <h2 className="font-playfair text-xl font-extrabold text-ink">Tempahan melalui WhatsApp</h2>
                                     <p className="mt-2 text-sm leading-relaxed text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
@@ -49,17 +50,17 @@ export default async function Home() {
                             <About />
                         </div>
                         <Facilities />
-                        <StayInfo pricing={pricing} />
+                        <StayInfo pricing={pricing} onlineBooking={onlineBooking} />
                         <Location />
                         <NearbyAttractions />
-                        <Faq />
+                        <Faq onlineBooking={onlineBooking} />
                     </div>
                 </div>
 
-                {ONLINE_BOOKING_ENABLED && <ClosingCall />}
+                {onlineBooking && <ClosingCall />}
             </main>
-            <Footer />
-            {ONLINE_BOOKING_ENABLED && <MobileBookingBar />}
+            <Footer onlineBooking={onlineBooking} />
+            {onlineBooking && <MobileBookingBar />}
             <Analytics />
         </PricingProvider>
     );

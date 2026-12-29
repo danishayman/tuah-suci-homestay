@@ -3,10 +3,11 @@ import { findActiveBookings } from '@/app/lib/bookings';
 import { findCalendarBlocks } from '@/app/lib/calendar';
 import { isAvailabilityWindow } from '@/app/lib/dateFormat';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
+import { isOnlineBookingOn } from '@/app/lib/site-settings';
 
 export async function GET(request: Request) {
-    if (!ONLINE_BOOKING_ENABLED) {
+    if (!(await isOnlineBookingOn())) {
         return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
     }
 

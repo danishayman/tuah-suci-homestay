@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
 import PricingProvider from "@/app/components/PricingProvider";
 import { getDisplayPricing } from "@/app/lib/prices";
-import { ONLINE_BOOKING_ENABLED, ONLINE_BOOKING_PAUSED } from "@/app/lib/booking-mode";
+import OnlineBookingProvider from "@/app/components/OnlineBookingProvider";
+import { isOnlineBookingOn } from "@/app/lib/site-settings";
 
 export const metadata: Metadata = {
     title: "Tempahan | Tuah Suci Homestay Kedah",
-    description: ONLINE_BOOKING_ENABLED
-        ? "Tempah penginapan di Tuah Suci Homestay Kedah. Pilih tarikh, isi maklumat tetamu dan bayar deposit online."
-        : ONLINE_BOOKING_PAUSED,
+    description: "Tempah penginapan di Tuah Suci Homestay Kedah.",
 };
 
-// Rebuilt when a price changes on the admin page, and hourly in case the prices could not be loaded.
+// Rebuilt when prices or online booking change on the admin page, and hourly in case they could not be loaded.
 export const revalidate = 3600;
 
 export default async function BookingLayout({
@@ -18,5 +17,10 @@ export default async function BookingLayout({
 }: Readonly<{
     children: React.ReactNode;
 }>) {
-    return <PricingProvider pricing={await getDisplayPricing()}>{children}</PricingProvider>;
+    const [pricing, onlineBooking] = await Promise.all([getDisplayPricing(), isOnlineBookingOn()]);
+    return (
+        <OnlineBookingProvider on={onlineBooking}>
+            <PricingProvider pricing={pricing}>{children}</PricingProvider>
+        </OnlineBookingProvider>
+    );
 }

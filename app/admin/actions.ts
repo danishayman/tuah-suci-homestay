@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { currentAdmin, endSession, requestLoginCode, verifyLoginCode } from '@/app/lib/admin/auth';
 import {
     addBooking, addSpecialRate, AdminError, cancelBooking, changeStay, closeNights, readIc, recordPayment,
-    removeSpecialRate, reopenNights, saveNote, setNightlyRate, type ManualMethod,
+    removeSpecialRate, reopenNights, saveNote, setNightlyRate, setOnlineBooking, type ManualMethod,
 } from '@/app/lib/admin/manage';
 import { parseIsoDate } from '@/app/lib/dateFormat';
 import { normalizeBookingId } from '@/app/lib/site';
@@ -177,9 +177,19 @@ export async function reopenNightsAction(_: ActionState, form: FormData): Promis
     });
 }
 
-/** The public pages are built ahead of time, so rebuild them with the new price. */
-function refreshPublicPrices() {
+/** The public pages are built ahead of time, so rebuild them after a change they show. */
+function refreshPublicPages() {
     revalidatePath('/', 'layout');
+}
+
+export async function setBookingModeAction(_: ActionState, form: FormData): Promise<ActionState> {
+    return attempt(async (admin) => {
+        const mode = form.get('mode');
+        if (mode !== 'online' && mode !== 'whatsapp') throw new AdminError('Choose how guests can book.');
+        await setOnlineBooking(admin, mode === 'online');
+        refreshPublicPages();
+        return { ok: mode === 'online' ? 'Guests can now book and pay on the website.' : 'The website now shows WhatsApp only.' };
+    });
 }
 
 export async function setNightlyRateAction(_: ActionState, form: FormData): Promise<ActionState> {
@@ -187,7 +197,7 @@ export async function setNightlyRateAction(_: ActionState, form: FormData): Prom
         const cents = money(form, 'rate', 'price');
         if (cents < 100) throw new AdminError('The price must be at least RM1.');
         await setNightlyRate(admin, cents);
-        refreshPublicPrices();
+        refreshPublicPages();
         return { ok: 'Normal rate saved. The website now shows it.' };
     });
 }
@@ -204,7 +214,7 @@ export async function addSpecialRateAction(_: ActionState, form: FormData): Prom
         const cents = money(form, 'rate', 'price');
         if (cents < 100) throw new AdminError('The price must be at least RM1.');
         await addSpecialRate(admin, label, firstNight, lastNight, cents);
-        refreshPublicPrices();
+        refreshPublicPages();
         return { ok: 'Special rate added. The website now uses it.' };
     });
 }
@@ -214,7 +224,7 @@ export async function removeSpecialRateAction(_: ActionState, form: FormData): P
         const id = normalizeBookingId(form.get('id')); // checks that it is a UUID
         if (!id) throw new AdminError('This rate could not be found.');
         await removeSpecialRate(admin, id);
-        refreshPublicPrices();
+        refreshPublicPages();
         return { ok: 'Special rate removed.' };
     });
 }

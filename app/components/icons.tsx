@@ -77,6 +77,12 @@ export const CloseIcon = (props: IconProps) => (
 export const ChevronDownIcon = (props: IconProps) => (
     <svg {...stroke(props)}><path d="M6 9l6 6 6-6" /></svg>
 );
+export const ChevronLeftIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><path d="M15 6l-6 6 6 6" /></svg>
+);
+export const ChevronRightIcon = (props: IconProps) => (
+    <svg {...stroke(props)}><path d="M9 6l6 6-6 6" /></svg>
+);
 export const DoorOutIcon = (props: IconProps) => (
     <svg {...stroke(props)}><path d="M13 3.5H6.5a1 1 0 0 0-1 1v15a1 1 0 0 0 1 1H13M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" /></svg>
 );
