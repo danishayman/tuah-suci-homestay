@@ -5,6 +5,7 @@ import { format, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfIn
 import { ms } from 'date-fns/locale';
 import { HOLD_MINUTES } from '@/app/lib/hold';
 import HoldNotice from '@/app/components/HoldNotice';
+import MonthCalendar from '@/app/components/MonthCalendar';
 import { loadBookedNights } from "@/app/lib/bookedNights";
 import Link from 'next/link';
 import { ArrowRightIcon } from '@/app/components/icons';
@@ -76,9 +77,14 @@ export default function BookingPage() {
 
     return (
         <main className="flex min-h-screen items-center justify-center bg-cream px-4 py-12">
-            <section className="w-full max-w-md rounded-2xl border border-line bg-white p-6">
+            <section className="w-full max-w-md rounded-2xl border border-line bg-white p-4 sm:p-6">
                 <h1 className="font-playfair text-2xl font-extrabold text-ink">Tempahan melalui WhatsApp</h1>
                 <p className="mt-3 text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
+                <div className="mt-5 border-t border-line pt-4">
+                    <h2 className="text-base font-extrabold text-ink">Semak tarikh kosong</h2>
+                    <p className="mt-0.5 text-xs font-semibold text-ink-muted">Kalendar ni untuk semakan sahaja.</p>
+                    <MonthCalendar />
+                </div>
                 <div className="mt-6 flex flex-wrap items-center gap-4">
                     <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-brand px-4 py-2.5 font-bold text-white hover:bg-brand-deep">
                         WhatsApp Kami

@@ -23,7 +23,7 @@ function Section({ title, bookings, note }: { title: string; bookings: AdminBook
 
 const MODES = [
     { value: 'online', title: 'Online booking and payment', detail: 'Guests choose dates and pay on the website.' },
-    { value: 'whatsapp', title: 'WhatsApp only', detail: 'The website asks guests to message you. No new bookings or balance payments online.' },
+    { value: 'whatsapp', title: 'WhatsApp only', detail: 'Guests can look at the calendar, then message you to book. No new bookings or balance payments online.' },
 ];
 
 function BookingMode({ online }: { online: boolean }) {

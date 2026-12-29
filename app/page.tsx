@@ -3,6 +3,7 @@ import SiteHeader from "./components/SiteHeader";
 import PhotoMosaic from "./components/PhotoMosaic";
 import Overview, { About } from "./components/Overview";
 import BookingBox from "./components/BookingBox";
+import MonthCalendar from "./components/MonthCalendar";
 import Facilities from "./components/Facilities";
 import StayInfo from "./components/StayInfo";
 import Location from "./components/Location";
@@ -35,10 +36,15 @@ export default async function Home() {
                     <aside className="mt-6 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-8" aria-label="Tempahan">
                         <div className="lg:sticky lg:top-24">
                             {onlineBooking ? <BookingBox /> : (
-                                <section className="rounded-2xl border border-line bg-white p-5">
+                                <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
                                     <h2 className="font-playfair text-xl font-extrabold text-ink">Tempahan melalui WhatsApp</h2>
                                     <p className="mt-2 text-sm leading-relaxed text-ink-muted">{ONLINE_BOOKING_PAUSED}</p>
-                                    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-lg bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-deep">
+                                    <div className="mt-5 border-t border-line pt-4">
+                                        <h3 className="text-base font-extrabold text-ink">Semak tarikh kosong</h3>
+                                        <p className="mt-0.5 text-xs font-semibold text-ink-muted">Kalendar ni untuk semakan sahaja.</p>
+                                        <MonthCalendar />
+                                    </div>
+                                    <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-4 flex justify-center rounded-lg bg-brand px-4 py-3 text-sm font-bold text-white hover:bg-brand-deep">
                                         WhatsApp Kami
                                     </a>
                                 </section>

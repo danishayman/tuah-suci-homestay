@@ -2,7 +2,7 @@
 
 ## WhatsApp-only mode
 
-Online booking is off until someone turns it on in the admin page. In WhatsApp-only mode, guests can browse the site and use WhatsApp to request a booking. Checkout, online balance payments, and public availability checks are paused. Existing guests can still open their booking details and receipts, and CHIP callbacks can still reconcile purchases already in progress.
+Online booking is off until someone turns it on in the admin page. In WhatsApp-only mode, guests can browse the site, look at the calendar to see which dates are free, and use WhatsApp to request a booking. The calendar is view only. Checkout and online balance payments are paused. Existing guests can still open their booking details and receipts, and CHIP callbacks can still reconcile purchases already in progress.
 
 Once CHIP has activated the production account:
 

@@ -3,14 +3,9 @@ import { findActiveBookings } from '@/app/lib/bookings';
 import { findCalendarBlocks } from '@/app/lib/calendar';
 import { isAvailabilityWindow } from '@/app/lib/dateFormat';
 import { allowRequest, requestSource } from '@/app/lib/request-limits';
-import { ONLINE_BOOKING_PAUSED } from '@/app/lib/booking-mode';
-import { isOnlineBookingOn } from '@/app/lib/site-settings';
 
+// Open in WhatsApp-only mode too: guests can still look at the calendar. It returns dates only.
 export async function GET(request: Request) {
-    if (!(await isOnlineBookingOn())) {
-        return NextResponse.json({ error: ONLINE_BOOKING_PAUSED }, { status: 503 });
-    }
-
     try {
         const { searchParams } = new URL(request.url);
         const checkIn = searchParams.get('checkIn');
